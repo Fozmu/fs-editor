@@ -3,7 +3,7 @@ import { useStore } from '../store';
 import { Icon } from './Icon';
 
 /** Bump when there is a new announcement; each id is shown once per device. */
-const SEEN_KEY = 'fs-whatsnew-1.2.0';
+const SEEN_KEY = 'fs-whatsnew-1.3.0';
 
 export function shouldShowWhatsNew() {
   try {
@@ -47,40 +47,40 @@ export function WhatsNew() {
       <div className="tour-dim" onClick={close} />
       <div className="tour-card whatsnew">
         <div className="wn-tag">New</div>
-        <div className="tour-title">What's new in F.S. Editor 1.2</div>
-        <div className="wn-feature">
-          <span className="wn-ico">
-            <Icon name="keyframe" size={18} />
-          </span>
-          <div>
-            <b>Keyframes</b>
-            <p>
-              Select a clip, press the <b>◆</b> button under the viewer (or <kbd>P</kbd>), move the playhead and drag, scale or fade the clip. It animates between
-              keyframes. Drag the diamonds on the timeline to retime, right-click for easing.
-            </p>
-          </div>
-        </div>
-        <div className="wn-feature">
-          <span className="wn-ico">
-            <Icon name="pip" size={18} />
-          </span>
-          <div>
-            <b>Picture in Picture</b>
-            <p>
-              Pick a video or image in Project Media and hit <b>PiP</b>. It lands over your video in the corner. Choose position, size, a circle, heart or star
-              shape and a border under <b>Picture in Picture</b> in Effect Controls.
-            </p>
-          </div>
-        </div>
+        <div className="tour-title">What's new in F.S. Editor 1.3</div>
         <div className="wn-feature">
           <span className="wn-ico">
             <Icon name="wand" size={18} />
           </span>
           <div>
-            <b>One-click animations</b>
+            <b>Remove background</b>
             <p>
-              Zoom In, Zoom Out, Pan, Pop In, Fade In/Out and Shake under <b>Animation</b> in Effect Controls. They're regular keyframes, so you can tweak them
-              afterwards.
+              Select a photo and hit <b>Remove background…</b> in Effect Controls (or right-click it in Project Media). The subject is cut out on your device in a
+              few seconds; tune the edge, then apply. <b>Restore original</b> brings the photo back.
+            </p>
+          </div>
+        </div>
+        <div className="wn-feature">
+          <span className="wn-ico">
+            <Icon name="camera" size={18} />
+          </span>
+          <div>
+            <b>Virtual cameras</b>
+            <p>
+              One camera, many angles. Select a video and open <b>Virtual cameras…</b> under <b>Camera Angle</b>: it cuts between wide, medium, close-up, side and
+              tilted framings every few seconds, on the beat of your music or at your markers. Or click one angle to reframe a single clip.
+            </p>
+          </div>
+        </div>
+        <div className="wn-feature">
+          <span className="wn-ico">
+            <Icon name="adjust" size={18} />
+          </span>
+          <div>
+            <b>57 color looks + color grading</b>
+            <p>
+              Cinematic, film, mood, stylized and black &amp; white looks in <b>Effects</b>. New <b>Color Grading</b> and <b>Stylize</b> controls: exposure,
+              vibrance, shadows/highlights, split toning, color pop, duotone, glow, sharpen, RGB split, film grain, VHS scanlines and posterize.
             </p>
           </div>
         </div>
@@ -89,9 +89,10 @@ export function WhatsNew() {
             <Icon name="sparkle" size={18} />
           </span>
           <div>
-            <b>Pixelate</b>
+            <b>48 transitions &amp; text animations</b>
             <p>
-              New mosaic effect under <b>Effects</b>, keyframeable. Put it on an adjustment layer to censor everything below.
+              Whip pans, zoom blur, swirl, flips, bounce, elastic pop, shake, clock wipe, barn doors, blinds, diamond, glitch, pixelate, light leak, plus text
+              animations like word-by-word, rise, tracking and neon flicker. Hover a tile in <b>Effects</b> to preview it; 14 new animated titles in <b>Titles</b>.
             </p>
           </div>
         </div>

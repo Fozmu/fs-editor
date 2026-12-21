@@ -57,6 +57,17 @@ export function Timeline() {
   const contentRef = useRef<HTMLDivElement>(null);
   const [scrollTop, setScrollTop] = useState(0);
   const [viewW, setViewW] = useState(1000);
+  // Drawn window of the timeline content, snapped to chunks so scrolling redraws strips rarely.
+  const [view, setView] = useState({ x0: 0, x1: 4096 });
+  const updateView = useCallback(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+    const chunk = 1024;
+    const x0 = Math.max(0, Math.floor((el.scrollLeft - el.clientWidth / 2) / chunk) * chunk);
+    const x1 = Math.ceil((el.scrollLeft + el.clientWidth * 1.5) / chunk) * chunk + chunk;
+    setView((v) => (v.x0 === x0 && v.x1 === x1 ? v : { x0, x1 }));
+  }, []);
+  useEffect(() => updateView(), [zoom, viewW, updateView]);
   const [snapLine, setSnapLine] = useState<number | null>(null);
   const [marquee, setMarquee] = useState<{ x0: number; y0: number; x1: number; y1: number } | null>(null);
   const [razorX, setRazorX] = useState<number | null>(null);
@@ -507,6 +518,8 @@ export function Timeline() {
         { label: 'Paste at playhead', keys: `${MOD}+V`, disabled: !st.clipboard.length, action: () => st.paste() },
         { sep: true },
       ];
+      if (c.kind === 'video' || c.kind === 'image') items.push({ label: 'Virtual cameras…', icon: 'camera', action: () => st.set({ dialog: 'vcam' }) });
+      if (c.kind === 'image') items.push({ label: 'Remove background…', icon: 'wand', action: () => st.set({ dialog: 'bgremove', bgTarget: { mediaId: c.mediaId!, clipId: id } }) });
       if (c.kind === 'video' && m?.hasAudio) {
         items.push({ label: c.muted ? 'Unmute clip audio' : 'Mute clip audio', icon: 'mute', action: () => st.updateClip(id, (x) => void (x.muted = !x.muted)) });
         items.push({ label: 'Detach audio', icon: 'unlink', action: () => st.detachAudio(id) });
@@ -643,7 +656,10 @@ export function Timeline() {
             </div>
           </div>
         </div>
-        <div className="tl-scroll" ref={scrollRef} onScroll={(e) => setScrollTop((e.target as HTMLElement).scrollTop)}>
+        <div className="tl-scroll" ref={scrollRef} onScroll={(e) => {
+            setScrollTop((e.target as HTMLElement).scrollTop);
+            updateView();
+          }}>
           <div
             className={'tl-content tool-' + tool}
             ref={contentRef}
@@ -669,7 +685,16 @@ export function Timeline() {
                   {project.clips
                     .filter((c) => c.trackId === l.track.id)
                     .map((c) => (
-                      <ClipView key={c.id} clip={c} zoom={zoom} h={l.h} selected={selSet.has(c.id)} offline={!!(c.mediaId && offline[c.mediaId])} />
+                      <ClipView
+                        key={c.id}
+                        clip={c}
+                        zoom={zoom}
+                        h={l.h}
+                        selected={selSet.has(c.id)}
+                        offline={!!(c.mediaId && offline[c.mediaId])}
+                        viewX0={view.x0}
+                        viewX1={view.x1}
+                      />
                     ))}
                 </div>
               ),
@@ -918,7 +943,24 @@ function TrackHead({ track }: { track: Track }) {
 
 /* ---------------- clip ---------------- */
 
-const ClipView = memo(function ClipView({ clip, zoom, h, selected, offline }: { clip: Clip; zoom: number; h: number; selected: boolean; offline: boolean }) {
+const ClipView = memo(function ClipView({
+  clip,
+  zoom,
+  h,
+  selected,
+  offline,
+  viewX0,
+  viewX1,
+}: {
+  clip: Clip;
+  zoom: number;
+  h: number;
+  selected: boolean;
+  offline: boolean;
+  /** Visible part of the timeline content (px), so long or zoomed-in clips only draw what's on screen. */
+  viewX0: number;
+  viewX1: number;
+}) {
   const v = useMediaVersion((s) => s.v);
   // Only the selected clip follows the playhead (to highlight its current keyframe).
   const playhead = useStore((s) => (selected ? s.playhead : -1));
@@ -927,56 +969,84 @@ const ClipView = memo(function ClipView({ clip, zoom, h, selected, offline }: { 
   const left = clip.start * zoom;
   const width = Math.max(3, clip.dur * zoom);
   const innerH = h - 6;
+  // Clip-local pixel range that is on screen; the strip canvas covers just this at full resolution.
+  const vx0 = Math.max(0, Math.floor(viewX0 - left));
+  const vx1 = Math.min(Math.ceil(width), Math.ceil(viewX1 - left));
 
   useEffect(() => {
     const c = ref.current;
     if (!c) return;
-    const W = Math.max(1, Math.min(Math.ceil(width), 6000));
-    const H = innerH;
+    const cssW = Math.max(0, vx1 - vx0);
+    c.style.display = cssW > 0 ? '' : 'none';
+    if (!cssW) return;
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const W = Math.max(1, Math.min(8192, Math.round(cssW * dpr)));
+    const sx = W / cssW; // backing px per CSS px
+    const H = Math.max(1, Math.round(innerH * dpr));
     c.width = W;
     c.height = H;
-    c.style.width = width + 'px';
-    c.style.height = H + 'px';
+    c.style.left = vx0 + 'px';
+    c.style.width = cssW + 'px';
+    c.style.height = innerH + 'px';
     const g = c.getContext('2d')!;
     g.clearRect(0, 0, W, H);
     const e = getEntry(clip.mediaId);
     if (!e) return;
-    const pxScale = width / W;
+    /** Source-media seconds at a clip-local CSS x. */
+    const srcAt = (x: number) => clip.in + (x / zoom) * clip.speed;
     if ((clip.kind === 'video' || clip.kind === 'image') && e.thumbs?.length) {
       const bmp0 = e.thumbs[0];
-      const tileW = Math.max(8, (bmp0.width / bmp0.height) * H);
-      for (let x = 0; x < W; x += tileW / pxScale) {
-        const sec = (x * pxScale) / zoom;
-        const src = clip.in + sec * clip.speed;
-        const idx = e.thumbStep === Infinity || !e.thumbStep ? 0 : Math.min(e.thumbs.length - 1, Math.max(0, Math.floor(src / e.thumbStep)));
-        g.drawImage(e.thumbs[idx], x, 0, tileW / pxScale, H);
+      const tileW = Math.max(8, (bmp0.width / bmp0.height) * innerH);
+      // Tiles stay on the clip's own grid so they don't swim while scrolling.
+      for (let i = Math.floor(vx0 / tileW); i * tileW < vx1; i++) {
+        const x = i * tileW;
+        const idx = e.thumbStep === Infinity || !e.thumbStep ? 0 : Math.min(e.thumbs.length - 1, Math.max(0, Math.floor(srcAt(x + tileW / 2) / e.thumbStep)));
+        g.drawImage(e.thumbs[idx], (x - vx0) * sx, 0, tileW * sx, H);
       }
     }
     if (e.peaks && e.peaksPerSec && (clip.kind === 'audio' || (clip.kind === 'video' && !clip.muted && h >= 56))) {
-      const wh = clip.kind === 'audio' ? H - 14 : H * 0.35;
-      const base = H - 2;
+      const peaks = e.peaks;
+      const pps = e.peaksPerSec;
+      const n = peaks.length;
+      const wh = (clip.kind === 'audio' ? innerH - 14 : innerH * 0.35) * dpr;
       const vol = Math.min(2, (clip.props.volume ?? 100) / 100);
-      g.fillStyle = clip.kind === 'audio' ? 'rgba(210,255,235,0.75)' : 'rgba(255,255,255,0.55)';
       if (clip.kind === 'video') {
         g.fillStyle = 'rgba(0,0,0,0.45)';
-        g.fillRect(0, H - wh - 2, W, wh + 2);
-        g.fillStyle = 'rgba(160,255,210,0.8)';
+        g.fillRect(0, H - wh - 2 * dpr, W, wh + 2 * dpr);
       }
-      const n = e.peaks.length;
-      for (let x = 0; x < W; x++) {
-        const s0 = clip.in + ((x * pxScale) / zoom) * clip.speed;
-        const s1 = clip.in + (((x + 1) * pxScale) / zoom) * clip.speed;
-        const a = Math.floor(s0 * e.peaksPerSec);
-        const b = Math.max(a + 1, Math.floor(s1 * e.peaksPerSec));
-        if (a >= n) break;
-        let mx = 0;
-        for (let i = a; i < b && i < n; i++) if (e.peaks[i] > mx) mx = e.peaks[i];
-        const ph = Math.max(1, Math.min(1, mx * vol) * wh);
-        if (clip.kind === 'audio') g.fillRect(x, base - wh / 2 - ph / 2 + 2, 1, ph);
-        else g.fillRect(x, base - ph, 1, ph);
+      // Amplitude per backing pixel: max over the covered samples when zoomed out,
+      // linear interpolation between samples when zoomed in (no blocky steps).
+      const amp = new Float32Array(W + 1);
+      for (let x = 0; x <= W; x++) {
+        const t0 = srcAt(vx0 + x / sx) * pps;
+        const t1 = srcAt(vx0 + (x + 1) / sx) * pps;
+        let m = 0;
+        if (t1 - t0 >= 1) {
+          for (let k = Math.max(0, Math.floor(t0)); k < Math.min(n, Math.ceil(t1)); k++) if (peaks[k] > m) m = peaks[k];
+        } else {
+          const i = Math.floor(t0);
+          const f = t0 - i;
+          if (i >= 0 && i < n) m = peaks[i] * (1 - f) + (i + 1 < n ? peaks[i + 1] : 0) * f;
+        }
+        amp[x] = Math.min(1, m * vol) * wh;
       }
+      g.fillStyle = clip.kind === 'audio' ? 'rgba(210,255,235,0.8)' : 'rgba(160,255,210,0.85)';
+      g.beginPath();
+      if (clip.kind === 'audio') {
+        const mid = H / 2 + 6 * dpr;
+        g.moveTo(0, mid);
+        for (let x = 0; x <= W; x++) g.lineTo(x, mid - Math.max(0.5 * dpr, amp[x] / 2));
+        for (let x = W; x >= 0; x--) g.lineTo(x, mid + Math.max(0.5 * dpr, amp[x] / 2));
+      } else {
+        const base = H - 2 * dpr;
+        g.moveTo(0, base);
+        for (let x = 0; x <= W; x++) g.lineTo(x, base - Math.max(dpr, amp[x]));
+        g.lineTo(W, base);
+      }
+      g.closePath();
+      g.fill();
     }
-  }, [clip.mediaId, clip.in, clip.speed, clip.dur, clip.kind, clip.muted, clip.props.volume, width, innerH, zoom, v, h]);
+  }, [clip.mediaId, clip.in, clip.speed, clip.dur, clip.kind, clip.muted, clip.props.volume, vx0, vx1, innerH, zoom, v, h]);
 
   const kfTimes = useMemo(() => {
     const s = new Set<number>();
@@ -999,6 +1069,7 @@ const ClipView = memo(function ClipView({ clip, zoom, h, selected, offline }: { 
       <div className="clip-label">
         {clip.speed !== 1 && <span className="clip-badge">{+clip.speed.toFixed(2)}×</span>}
         {clip.muted && <span className="clip-badge">muted</span>}
+        {clip.label && <span className="clip-badge">{clip.label}</span>}
         {hasFx && <span className="clip-badge">fx</span>}
         <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{label}</span>
       </div>

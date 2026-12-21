@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { pipProps, useStore } from '../store';
 import { getEntry, relinkMedia, useMediaVersion, forgetMedia } from '../engine/media';
 import { formatShort } from '../engine/project';
-import { COLOR_KEYS, COLOR_PRESETS, TEXT_PRESETS, TRANSITIONS } from '../engine/presets';
+import { applyLook, LOOK_CATEGORIES, COLOR_PRESETS, TEXT_PRESETS, TRANSITION_CATEGORIES, TRANSITIONS } from '../engine/presets';
 import { deleteMediaBlob } from '../engine/storage';
 import type { MediaItem, TransitionType } from '../types';
 import { Icon } from './Icon';
@@ -94,6 +94,9 @@ function MediaBin() {
     useStore.setState({ selectedMedia: m.id });
     useMenu.getState().open(e.clientX, e.clientY, [
       { label: 'Insert at playhead', icon: 'plus', action: () => useStore.getState().insertMedia(m.id) },
+      ...(m.kind === 'image'
+        ? [{ label: 'Remove background…', icon: 'wand', action: () => useStore.setState({ dialog: 'bgremove', bgTarget: { mediaId: m.id } }) }]
+        : []),
       ...(m.kind !== 'audio' ? [{ label: 'Add as Picture in Picture', icon: 'pip', action: () => useStore.getState().insertPip(m.id) }] : []),
       {
         label: 'Relink / replace file…',
@@ -256,46 +259,49 @@ function Titles() {
 }
 
 function Effects() {
-  const applyTrans = (type: TransitionType, where: 'in' | 'out' | 'both') =>
+  const applyTrans = (type: TransitionType, where: 'in' | 'out' | 'both', textOnly = false) =>
     applyToSelection((c) => {
+      if (textOnly && c.kind !== 'text') return;
       if (where !== 'out') c.transIn = { type, dur: c.transIn.dur || 0.5 };
       if (where !== 'in') c.transOut = { type: type === 'crossDissolve' ? 'fade' : type, dur: c.transOut.dur || 0.5 };
     }, `${type} transition`);
   return (
     <div className="lib-section">
       <h4>Color looks — applies to selected clips</h4>
-      <div className="lib-grid">
-        {COLOR_PRESETS.map((pr) => (
-          <button
-            key={pr.name}
-            className="lib-item"
-            onClick={() =>
-              applyToSelection((c) => {
-                for (const k of COLOR_KEYS) {
-                  delete c.props[k];
-                  delete c.keys[k];
-                }
-                delete c.props.blur;
-                Object.assign(c.props, pr.props);
-              }, `look "${pr.name}"`)
-            }
-          >
-            <div className="lib-swatch" style={{ background: pr.swatch }} />
-            {pr.name}
-          </button>
-        ))}
-      </div>
+      {LOOK_CATEGORIES.map((cat) => (
+        <div key={cat}>
+          <div className="lib-cat">{cat}</div>
+          <div className="lib-grid">
+            {COLOR_PRESETS.filter((pr) => pr.cat === cat).map((pr) => (
+              <button key={pr.name} className="lib-item" onClick={() => applyToSelection((c) => applyLook(c, pr), `look "${pr.name}"`)}>
+                <div className="lib-swatch" style={{ background: pr.swatch }} />
+                {pr.name}
+              </button>
+            ))}
+          </div>
+        </div>
+      ))}
       <h4 style={{ marginTop: 16 }}>Transitions — click: in & out · shift: in only · alt: out only</h4>
-      <div className="lib-grid">
-        {TRANSITIONS.filter((t) => t.type !== 'none').map((t) => (
-          <button key={t.type} className="lib-item" onClick={(e) => applyTrans(t.type, e.shiftKey ? 'in' : e.altKey ? 'out' : 'both')}>
-            <div className="lib-swatch" style={{ background: 'linear-gradient(90deg,#3d6fd1,#8a5cd6)' }}>
-              <Icon name="sparkle" size={14} />
-            </div>
-            {t.name}
-          </button>
-        ))}
-      </div>
+      {TRANSITION_CATEGORIES.map((cat) => (
+        <div key={cat}>
+          <div className="lib-cat">{cat === 'Text' ? 'Text animations' : cat}</div>
+          <div className="lib-grid">
+            {TRANSITIONS.filter((t) => t.cat === cat && t.type !== 'none').map((t) => (
+              <button
+                key={t.type}
+                className="lib-item"
+                title={t.textOnly ? 'Text clips only' : undefined}
+                onClick={(e) => applyTrans(t.type, e.shiftKey ? 'in' : e.altKey ? 'out' : 'both', t.textOnly)}
+              >
+                <div className="lib-swatch trans-swatch">
+                  <span className={'trans-demo t-' + t.type}>{cat === 'Text' ? 'Aa' : ''}</span>
+                </div>
+                {t.name}
+              </button>
+            ))}
+          </div>
+        </div>
+      ))}
       <h4 style={{ marginTop: 16 }}>Quick effects</h4>
       <div className="lib-grid">
         {[

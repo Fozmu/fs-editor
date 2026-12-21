@@ -10,6 +10,8 @@ import type { Project } from '../types';
 import { Icon } from './Icon';
 import { downloadBlob } from './actions';
 import { MOD, Modal } from './common';
+import { BgRemoveDialog } from './BgRemoveDialog';
+import { VcamDialog } from './VcamDialog';
 
 export function Dialogs() {
   const dialog = useStore((s) => s.dialog);
@@ -18,6 +20,8 @@ export function Dialogs() {
   if (dialog === 'settings') return <SettingsDialog onClose={close} />;
   if (dialog === 'projects') return <ProjectsDialog onClose={close} />;
   if (dialog === 'shortcuts') return <ShortcutsDialog onClose={close} />;
+  if (dialog === 'bgremove') return <BgRemoveDialog onClose={close} />;
+  if (dialog === 'vcam') return <VcamDialog onClose={close} />;
   return null;
 }
 

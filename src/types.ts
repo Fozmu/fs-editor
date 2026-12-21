@@ -50,7 +50,36 @@ export type TransitionType =
   | 'iris'
   | 'blur'
   | 'spin'
-  | 'typewriter';
+  | 'whipLeft'
+  | 'whipRight'
+  | 'zoomBlur'
+  | 'swirl'
+  | 'flipX'
+  | 'flipY'
+  | 'rotateIn'
+  | 'squeezeH'
+  | 'squeezeV'
+  | 'stretch'
+  | 'bounce'
+  | 'dropIn'
+  | 'elastic'
+  | 'shake'
+  | 'clockWipe'
+  | 'barnDoor'
+  | 'barnDoorV'
+  | 'diamond'
+  | 'blinds'
+  | 'wipeDiag'
+  | 'circleCorner'
+  | 'flash'
+  | 'lightLeak'
+  | 'glitch'
+  | 'pixelate'
+  | 'typewriter'
+  | 'wordByWord'
+  | 'rise'
+  | 'tracking'
+  | 'flicker';
 
 export interface Transition {
   type: TransitionType;
@@ -115,6 +144,8 @@ export interface Clip {
   /** Source in-point, seconds (media clips). */
   in: number;
   mediaId?: string;
+  /** Media this clip used before a background removal, for "Restore original". */
+  origMediaId?: string;
   speed: number;
   /** Mutes embedded audio of video clips. */
   muted: boolean;

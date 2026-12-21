@@ -94,6 +94,8 @@ function loadImage(url: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
     const img = new Image();
     img.decoding = 'async';
+    // Desktop media comes from the media:// protocol; CORS keeps its pixels readable (cutouts, PNG grabs).
+    img.crossOrigin = 'anonymous';
     img.onload = () => resolve(img);
     img.onerror = () => reject(new Error('Unsupported image'));
     img.src = url;

@@ -68,7 +68,7 @@ export function addTextPreset(pr: TextPreset, at?: { trackId: string; time: numb
     name: pr.name,
     text: textStyle(pr.style),
     props: { ...(pr.props ?? {}) },
-    transIn: { type: (pr.transIn ?? 'none') as TransitionType, dur: pr.transIn === 'typewriter' ? 1.5 : 0.5 },
+    transIn: { type: (pr.transIn ?? 'none') as TransitionType, dur: pr.transIn === 'typewriter' || pr.transIn === 'wordByWord' ? 1.5 : pr.transIn === 'bounce' || pr.transIn === 'elastic' ? 0.9 : 0.5 },
     transOut: { type: (pr.transOut ?? 'none') as TransitionType, dur: 0.5 },
   };
   if (at) {
