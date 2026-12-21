@@ -41,7 +41,7 @@ function send(channel, ...args) {
 
 const MIME = {
   '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png',
-  '.json': 'application/json', '.woff2': 'font/woff2', '.woff': 'font/woff', '.ico': 'image/x-icon',
+  '.json': 'application/json', '.woff2': 'font/woff2', '.wasm': 'application/wasm', '.woff': 'font/woff', '.ico': 'image/x-icon',
   '.mp4': 'video/mp4', '.m4v': 'video/mp4', '.mov': 'video/quicktime', '.webm': 'video/webm', '.mkv': 'video/x-matroska',
   '.mp3': 'audio/mpeg', '.wav': 'audio/wav', '.ogg': 'audio/ogg', '.oga': 'audio/ogg', '.m4a': 'audio/mp4', '.aac': 'audio/aac',
   '.flac': 'audio/flac', '.opus': 'audio/ogg', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif',
@@ -225,8 +225,10 @@ function setupUpdater() {
   updater.on('download-progress', (p) => send('update:status', { state: 'downloading', percent: p.percent }));
   updater.on('update-downloaded', (i) => send('update:status', { state: 'ready', version: i.version }));
   updater.on('error', (e) => send('update:status', { state: 'error', message: String(e && e.message ? e.message : e) }));
-  setTimeout(() => checkForUpdates(false), 4000);
-  setInterval(() => checkForUpdates(false), 4 * 60 * 60 * 1000);
+  // Check on every launch, as soon as the window can show the result, then every 3 hours.
+  if (win && !win.webContents.isLoading()) checkForUpdates(false);
+  else win?.webContents.once('did-finish-load', () => checkForUpdates(false));
+  setInterval(() => checkForUpdates(false), 3 * 60 * 60 * 1000);
 }
 
 function checkForUpdates(manual) {

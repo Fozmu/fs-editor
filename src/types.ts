@@ -115,6 +115,8 @@ export interface Clip {
   /** Source in-point, seconds (media clips). */
   in: number;
   mediaId?: string;
+  /** Media this clip used before a background removal, for "Restore original". */
+  origMediaId?: string;
   speed: number;
   /** Mutes embedded audio of video clips. */
   muted: boolean;

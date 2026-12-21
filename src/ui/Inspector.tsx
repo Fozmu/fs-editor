@@ -5,6 +5,7 @@ import { BLEND_MODES, COLOR_KEYS, COLOR_PRESETS, FONTS, TRANSITIONS } from '../e
 import { formatTC, maxDurFor, projectDuration } from '../engine/project';
 import { hasAudio } from '../engine/audio';
 import { Icon } from './Icon';
+import { applyShot, SHOTS } from '../engine/vcam';
 import { NumField, Section, Slider } from './common';
 
 export const KIND_COLOR: Record<Clip['kind'], string> = {
@@ -200,6 +201,47 @@ function ClipInspector({ clip }: { clip: Clip }) {
       </Section>
 
       {clip.kind === 'text' && clip.text && <TextSection clip={clip} />}
+      {(clip.kind === 'video' || clip.kind === 'image') && (
+        <Section title="Camera Angle">
+          <div className="chip-row">
+            {SHOTS.map((sh) => (
+              <button
+                key={sh.id}
+                className={'chip' + (clip.label === sh.name ? ' on' : '')}
+                onClick={() => st().edit((p) => applyShot(p, clip.id, sh.id))}
+                title={`Frame this clip as a ${sh.name.toLowerCase()} shot`}
+              >
+                {sh.name}
+              </button>
+            ))}
+          </div>
+          <button className="btn sm" onClick={() => st().set({ dialog: 'vcam' })}>
+            <Icon name="camera" size={13} /> Virtual cameras…
+          </button>
+        </Section>
+      )}
+      {clip.kind === 'image' && clip.mediaId && (
+        <Section title="Background">
+          <div className="chip-row">
+            <button className="btn sm" onClick={() => st().set({ dialog: 'bgremove', bgTarget: { mediaId: clip.mediaId!, clipId: clip.id } })}>
+              <Icon name="wand" size={13} /> Remove background…
+            </button>
+            {clip.origMediaId && project.media.some((m) => m.id === clip.origMediaId) && (
+              <button
+                className="btn sm ghost"
+                onClick={() =>
+                  upd((c) => {
+                    c.mediaId = c.origMediaId;
+                    c.origMediaId = undefined;
+                  })
+                }
+              >
+                Restore original
+              </button>
+            )}
+          </div>
+        </Section>
+      )}
 
       {(clip.kind === 'video' || clip.kind === 'image') && <PipSection clip={clip} lt={lt} />}
 

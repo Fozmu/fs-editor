@@ -61,6 +61,10 @@ Every pull request also builds the installer — download it from the workflow r
 **Picture in Picture** — add any video or image as an overlay (PiP button or right-click in Project Media), 9-way corner placement, size presets, circle / heart / star / rounded masks, border color & width
 - Speed 5%–1600%, detach audio
 
+**Background removal** — on-device cutout for photos (U²-Net/silueta model bundled, runs offline), adjustable threshold, softness and feather; non-destructive with "Restore original"
+
+**Virtual cameras** — one shot becomes a multi-cam edit: wide / medium / close-up / side / low / dutch framings, cut every N seconds, on music beats or at markers, with push-in or handheld drift; never shows frame edges
+
 **Titles** — 12 presets, any font/size/weight, stroke, shadow, background box, typewriter animation
 
 **Transitions** — fade, cross dissolve, dip to black/white, slide ×4, zoom in/out, wipe ×4, iris, blur, spin, typewriter

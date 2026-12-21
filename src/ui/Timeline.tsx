@@ -507,6 +507,8 @@ export function Timeline() {
         { label: 'Paste at playhead', keys: `${MOD}+V`, disabled: !st.clipboard.length, action: () => st.paste() },
         { sep: true },
       ];
+      if (c.kind === 'video' || c.kind === 'image') items.push({ label: 'Virtual cameras…', icon: 'camera', action: () => st.set({ dialog: 'vcam' }) });
+      if (c.kind === 'image') items.push({ label: 'Remove background…', icon: 'wand', action: () => st.set({ dialog: 'bgremove', bgTarget: { mediaId: c.mediaId!, clipId: id } }) });
       if (c.kind === 'video' && m?.hasAudio) {
         items.push({ label: c.muted ? 'Unmute clip audio' : 'Mute clip audio', icon: 'mute', action: () => st.updateClip(id, (x) => void (x.muted = !x.muted)) });
         items.push({ label: 'Detach audio', icon: 'unlink', action: () => st.detachAudio(id) });
@@ -999,6 +1001,7 @@ const ClipView = memo(function ClipView({ clip, zoom, h, selected, offline }: { 
       <div className="clip-label">
         {clip.speed !== 1 && <span className="clip-badge">{+clip.speed.toFixed(2)}×</span>}
         {clip.muted && <span className="clip-badge">muted</span>}
+        {clip.label && <span className="clip-badge">{clip.label}</span>}
         {hasFx && <span className="clip-badge">fx</span>}
         <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{label}</span>
       </div>

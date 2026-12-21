@@ -42,7 +42,9 @@ interface State {
   tool: Tool;
   snapping: boolean;
   clipboard: Clip[];
-  dialog: null | 'export' | 'settings' | 'projects' | 'shortcuts' | 'tour' | 'whatsnew';
+  dialog: null | 'export' | 'settings' | 'projects' | 'shortcuts' | 'tour' | 'whatsnew' | 'bgremove' | 'vcam';
+  /** Image the Remove Background dialog works on; with clipId the cutout replaces that clip's media. */
+  bgTarget: { mediaId: string; clipId?: string } | null;
   toasts: Toast[];
 
   edit: (fn: (p: Project) => void, history?: boolean) => void;
@@ -152,6 +154,7 @@ export const useStore = create<State>((set, get) => ({
   snapping: true,
   clipboard: [],
   dialog: null,
+  bgTarget: null,
   toasts: [],
 
   edit: (fn, history = true) => {

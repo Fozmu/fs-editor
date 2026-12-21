@@ -3,7 +3,7 @@ import { useStore } from '../store';
 import { Icon } from './Icon';
 
 /** Bump when there is a new announcement; each id is shown once per device. */
-const SEEN_KEY = 'fs-whatsnew-1.2.0';
+const SEEN_KEY = 'fs-whatsnew-1.3.0';
 
 export function shouldShowWhatsNew() {
   try {
@@ -47,51 +47,28 @@ export function WhatsNew() {
       <div className="tour-dim" onClick={close} />
       <div className="tour-card whatsnew">
         <div className="wn-tag">New</div>
-        <div className="tour-title">What's new in F.S. Editor 1.2</div>
-        <div className="wn-feature">
-          <span className="wn-ico">
-            <Icon name="keyframe" size={18} />
-          </span>
-          <div>
-            <b>Keyframes</b>
-            <p>
-              Select a clip, press the <b>◆</b> button under the viewer (or <kbd>P</kbd>), move the playhead and drag, scale or fade the clip. It animates between
-              keyframes. Drag the diamonds on the timeline to retime, right-click for easing.
-            </p>
-          </div>
-        </div>
-        <div className="wn-feature">
-          <span className="wn-ico">
-            <Icon name="pip" size={18} />
-          </span>
-          <div>
-            <b>Picture in Picture</b>
-            <p>
-              Pick a video or image in Project Media and hit <b>PiP</b>. It lands over your video in the corner. Choose position, size, a circle, heart or star
-              shape and a border under <b>Picture in Picture</b> in Effect Controls.
-            </p>
-          </div>
-        </div>
+        <div className="tour-title">What's new in F.S. Editor 1.3</div>
         <div className="wn-feature">
           <span className="wn-ico">
             <Icon name="wand" size={18} />
           </span>
           <div>
-            <b>One-click animations</b>
+            <b>Remove background</b>
             <p>
-              Zoom In, Zoom Out, Pan, Pop In, Fade In/Out and Shake under <b>Animation</b> in Effect Controls. They're regular keyframes, so you can tweak them
-              afterwards.
+              Select a photo and hit <b>Remove background…</b> in Effect Controls (or right-click it in Project Media). The subject is cut out on your device in a
+              few seconds; tune the edge, then apply. <b>Restore original</b> brings the photo back.
             </p>
           </div>
         </div>
         <div className="wn-feature">
           <span className="wn-ico">
-            <Icon name="sparkle" size={18} />
+            <Icon name="camera" size={18} />
           </span>
           <div>
-            <b>Pixelate</b>
+            <b>Virtual cameras</b>
             <p>
-              New mosaic effect under <b>Effects</b>, keyframeable. Put it on an adjustment layer to censor everything below.
+              One camera, many angles. Select a video and open <b>Virtual cameras…</b> under <b>Camera Angle</b>: it cuts between wide, medium, close-up, side and
+              tilted framings every few seconds, on the beat of your music or at your markers. Or click one angle to reframe a single clip.
             </p>
           </div>
         </div>

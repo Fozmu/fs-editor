@@ -94,6 +94,9 @@ function MediaBin() {
     useStore.setState({ selectedMedia: m.id });
     useMenu.getState().open(e.clientX, e.clientY, [
       { label: 'Insert at playhead', icon: 'plus', action: () => useStore.getState().insertMedia(m.id) },
+      ...(m.kind === 'image'
+        ? [{ label: 'Remove background…', icon: 'wand', action: () => useStore.setState({ dialog: 'bgremove', bgTarget: { mediaId: m.id } }) }]
+        : []),
       ...(m.kind !== 'audio' ? [{ label: 'Add as Picture in Picture', icon: 'pip', action: () => useStore.getState().insertPip(m.id) }] : []),
       {
         label: 'Relink / replace file…',
