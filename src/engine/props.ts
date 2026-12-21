@@ -3,7 +3,7 @@ import type { Clip, ClipKind, Ease, Keyframe, TextStyle, Transition } from '../t
 export interface PropDef {
   key: string;
   label: string;
-  group: 'transform' | 'crop' | 'key' | 'color' | 'effects' | 'audio';
+  group: 'transform' | 'crop' | 'key' | 'color' | 'grade' | 'stylize' | 'effects' | 'audio';
   min: number;
   max: number;
   step: number;
@@ -44,6 +44,29 @@ export const PROP_DEFS: PropDef[] = [
   { key: 'sepia', label: 'Sepia', group: 'color', min: 0, max: 100, step: 1, def: 0, unit: '%' },
   { key: 'invert', label: 'Invert', group: 'color', min: 0, max: 100, step: 1, def: 0, unit: '%' },
 
+  { key: 'exposure', label: 'Exposure', group: 'grade', min: -4, max: 4, step: 0.05, def: 0, unit: 'EV', sliderMin: -2, sliderMax: 2 },
+  { key: 'vibrance', label: 'Vibrance', group: 'grade', min: -100, max: 100, step: 1, def: 0 },
+  { key: 'shadows', label: 'Shadows', group: 'grade', min: -100, max: 100, step: 1, def: 0 },
+  { key: 'highlights', label: 'Highlights', group: 'grade', min: -100, max: 100, step: 1, def: 0 },
+  { key: 'fade', label: 'Fade (Matte)', group: 'grade', min: 0, max: 100, step: 1, def: 0, unit: '%' },
+  { key: 'splitShAmt', label: 'Shadow Tint', group: 'grade', min: 0, max: 100, step: 1, def: 0, unit: '%' },
+  { key: 'splitShHue', label: 'Shadow Hue', group: 'grade', min: 0, max: 360, step: 1, def: 200, unit: '°' },
+  { key: 'splitHiAmt', label: 'Highlight Tint', group: 'grade', min: 0, max: 100, step: 1, def: 0, unit: '%' },
+  { key: 'splitHiHue', label: 'Highlight Hue', group: 'grade', min: 0, max: 360, step: 1, def: 35, unit: '°' },
+  { key: 'popAmt', label: 'Color Pop', group: 'grade', min: 0, max: 100, step: 1, def: 0, unit: '%' },
+  { key: 'popHue', label: 'Keep Hue', group: 'grade', min: 0, max: 360, step: 1, def: 0, unit: '°' },
+  { key: 'popRange', label: 'Hue Range', group: 'grade', min: 5, max: 120, step: 1, def: 25, unit: '°' },
+  { key: 'duoAmt', label: 'Duotone', group: 'grade', min: 0, max: 100, step: 1, def: 0, unit: '%' },
+  { key: 'duoDarkHue', label: 'Duotone Dark', group: 'grade', min: 0, max: 360, step: 1, def: 260, unit: '°' },
+  { key: 'duoLightHue', label: 'Duotone Light', group: 'grade', min: 0, max: 360, step: 1, def: 40, unit: '°' },
+
+  { key: 'glow', label: 'Glow', group: 'stylize', min: 0, max: 100, step: 1, def: 0, unit: '%' },
+  { key: 'sharpen', label: 'Sharpen', group: 'stylize', min: 0, max: 100, step: 1, def: 0, unit: '%' },
+  { key: 'chroma', label: 'RGB Split', group: 'stylize', min: 0, max: 60, step: 0.5, def: 0, unit: 'px', sliderMax: 30 },
+  { key: 'grain', label: 'Film Grain', group: 'stylize', min: 0, max: 100, step: 1, def: 0, unit: '%' },
+  { key: 'scanlines', label: 'Scanlines (VHS)', group: 'stylize', min: 0, max: 100, step: 1, def: 0, unit: '%' },
+  { key: 'posterize', label: 'Posterize', group: 'stylize', min: 0, max: 32, step: 1, def: 0, unit: 'lv' },
+
   { key: 'blur', label: 'Gaussian Blur', group: 'effects', min: 0, max: 200, step: 0.5, def: 0, unit: 'px', sliderMax: 60 },
   { key: 'vignette', label: 'Vignette', group: 'effects', min: 0, max: 100, step: 1, def: 0, unit: '%' },
   { key: 'pixelate', label: 'Pixelate', group: 'effects', min: 0, max: 400, step: 1, def: 0, unit: 'px', sliderMax: 100 },
@@ -66,17 +89,17 @@ export const STATIC_PROPS = new Set(['fadeIn', 'fadeOut']);
 export function groupsFor(kind: ClipKind): PropDef['group'][] {
   switch (kind) {
     case 'video':
-      return ['transform', 'crop', 'key', 'color', 'effects', 'audio'];
+      return ['transform', 'crop', 'key', 'color', 'grade', 'stylize', 'effects', 'audio'];
     case 'audio':
       return ['audio'];
     case 'adjust':
-      return ['color', 'effects'];
+      return ['color', 'grade', 'stylize', 'effects'];
     case 'solid':
-      return ['transform', 'crop', 'effects'];
+      return ['transform', 'crop', 'stylize', 'effects'];
     case 'image':
-      return ['transform', 'crop', 'key', 'color', 'effects'];
+      return ['transform', 'crop', 'key', 'color', 'grade', 'stylize', 'effects'];
     default:
-      return ['transform', 'crop', 'color', 'effects'];
+      return ['transform', 'crop', 'color', 'grade', 'stylize', 'effects'];
   }
 }
 

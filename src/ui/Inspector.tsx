@@ -1,7 +1,7 @@
 import { pipProps, useStore, type AnimPreset, type PipCorner } from '../store';
 import type { Clip, Ease, FitMode, MaskShape, TextStyle, TransitionType } from '../types';
 import { groupsFor, PROP_DEFS, propAt, STATIC_PROPS, type PropDef } from '../engine/props';
-import { BLEND_MODES, COLOR_KEYS, COLOR_PRESETS, FONTS, TRANSITIONS } from '../engine/presets';
+import { BLEND_MODES, applyLook, LOOK_CATEGORIES, COLOR_PRESETS, FONTS, TRANSITION_CATEGORIES, TRANSITIONS } from '../engine/presets';
 import { formatTC, maxDurFor, projectDuration } from '../engine/project';
 import { hasAudio } from '../engine/audio';
 import { Icon } from './Icon';
@@ -22,6 +22,8 @@ const GROUP_TITLES: Record<PropDef['group'], string> = {
   crop: 'Crop & Shape',
   key: 'Chroma Key',
   color: 'Lumetri Color',
+  grade: 'Color Grading',
+  stylize: 'Stylize',
   effects: 'Effects',
   audio: 'Audio',
 };
@@ -251,7 +253,11 @@ function ClipInspector({ clip }: { clip: Clip }) {
         <Section
           key={g}
           title={GROUP_TITLES[g]}
-          defaultOpen={g !== 'crop' && g !== 'effects' && (g !== 'key' || !!clip.keyColor)}
+          defaultOpen={
+            g === 'grade' || g === 'stylize'
+              ? PROP_DEFS.some((d) => d.group === g && (clip.props[d.key] !== undefined || clip.keys[d.key]))
+              : g !== 'crop' && g !== 'effects' && (g !== 'key' || !!clip.keyColor)
+          }
           right={
             <button className="ibtn sm" title="Reset section" onClick={() => st().resetProps(clip.id, PROP_DEFS.filter((d) => d.group === g).map((d) => d.key))}>
               <Icon name="reset" size={13} />
@@ -259,24 +265,27 @@ function ClipInspector({ clip }: { clip: Clip }) {
           }
         >
           {g === 'color' && (
-            <div className="chip-row" style={{ marginBottom: 6 }}>
-              {COLOR_PRESETS.map((pr) => (
-                <button
-                  key={pr.name}
-                  className="chip"
-                  onClick={() =>
-                    upd((c) => {
-                      for (const k of COLOR_KEYS) {
-                        delete c.props[k];
-                        delete c.keys[k];
-                      }
-                      Object.assign(c.props, pr.props);
-                    })
-                  }
-                >
-                  {pr.name}
-                </button>
-              ))}
+            <div className="row plain" style={{ marginBottom: 6 }}>
+              <label>Look</label>
+              <select
+                className="select"
+                value=""
+                onChange={(e) => {
+                  const pr = COLOR_PRESETS.find((x) => x.name === e.target.value);
+                  if (pr) upd((c) => applyLook(c, pr));
+                }}
+              >
+                <option value="">Choose a look… ({COLOR_PRESETS.length})</option>
+                {LOOK_CATEGORIES.map((cat) => (
+                  <optgroup key={cat} label={cat}>
+                    {COLOR_PRESETS.filter((pr) => pr.cat === cat).map((pr) => (
+                      <option key={pr.name} value={pr.name}>
+                        {pr.name}
+                      </option>
+                    ))}
+                  </optgroup>
+                ))}
+              </select>
             </div>
           )}
           {g === 'key' && <KeyControls clip={clip} />}
@@ -567,13 +576,18 @@ function TransitionSection({ clip }: { clip: Clip }) {
           value={clip[which].type}
           onChange={(e) => st().updateClip(clip.id, (c) => void (c[which] = { ...c[which], type: e.target.value as TransitionType }))}
         >
-          {opts
-            .filter((t) => which === 'transIn' || t.type !== 'crossDissolve')
-            .map((t) => (
-              <option key={t.type} value={t.type}>
-                {t.name}
-              </option>
-            ))}
+          {TRANSITION_CATEGORIES.map((cat) => {
+            const list = opts.filter((t) => t.cat === cat && (which === 'transIn' || t.type !== 'crossDissolve'));
+            return list.length ? (
+              <optgroup key={cat} label={cat}>
+                {list.map((t) => (
+                  <option key={t.type} value={t.type}>
+                    {t.name}
+                  </option>
+                ))}
+              </optgroup>
+            ) : null;
+          })}
         </select>
       </div>
       {clip[which].type !== 'none' && (

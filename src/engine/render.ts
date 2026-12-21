@@ -1,5 +1,6 @@
 import type { Clip, MaskShape, Project, TextStyle, TransitionType } from '../types';
 import { chromaKey } from './chroma';
+import { applyGrade } from './grade';
 import { easeInOut, propAt } from './props';
 import { visualLayersAt, type ActiveLayer } from './project';
 
@@ -70,8 +71,8 @@ export function fontString(s: TextStyle) {
   return `${s.italic ? 'italic ' : ''}${s.weight} ${s.size}px "${s.font}", Inter, sans-serif`;
 }
 
-export function renderText(s: TextStyle, frac = 1): OffscreenCanvas {
-  const key = JSON.stringify(s) + '|' + frac.toFixed(3);
+export function renderText(s: TextStyle, frac = 1, words = false): OffscreenCanvas {
+  const key = JSON.stringify(s) + '|' + frac.toFixed(3) + (words ? 'w' : '');
   const hit = textCache.get(key);
   if (hit) return hit;
   const content = s.uppercase ? s.content.toUpperCase() : s.content;
@@ -99,6 +100,13 @@ export function renderText(s: TextStyle, frac = 1): OffscreenCanvas {
   }
   const total = content.replace(/\n/g, '').length;
   let remaining = Math.round(total * frac);
+  if (words && frac < 1) {
+    // Snap to whole words: show the first ⌊frac × wordCount⌋ words.
+    const flat = content.replace(/\n/g, '');
+    const ends = [...flat.matchAll(/\S+/g)].map((m) => m.index! + m[0].length);
+    const n = Math.floor(ends.length * frac);
+    remaining = n > 0 ? ends[n - 1] : 0;
+  }
   ctx.textBaseline = 'middle';
   ctx.textAlign = 'left';
   ctx.lineJoin = 'round';
@@ -142,9 +150,37 @@ interface TrState {
   rot: number;
   blur: number;
   chars: number;
+  /** Reveal text word by word instead of letter by letter. */
+  words: boolean;
+  /** Extra letter spacing (px) for tracking animations. */
+  track: number;
+  /** Non-uniform scale for flips and squeezes. */
+  sx: number;
+  sy: number;
+  /** Mosaic block size as a fraction of the shorter frame side. */
+  pix: number;
   clip: ((ctx: Canvas2D) => void) | null;
   overlay: { color: string; a: number } | null;
 }
+
+/** Transitions driven by raw (linear) progress because they shape their own curve. */
+const LINEAR_TRANSITIONS = new Set<TransitionType>(['typewriter', 'wordByWord', 'bounce', 'dropIn', 'elastic', 'shake', 'glitch', 'flicker']);
+
+const backOut = (t: number) => 1 + 2.70158 * Math.pow(t - 1, 3) + 1.70158 * Math.pow(t - 1, 2);
+const elasticOut = (t: number) => (t <= 0 ? 0 : t >= 1 ? 1 : Math.pow(2, -10 * t) * Math.sin((t * 10 - 0.75) * ((2 * Math.PI) / 3)) + 1);
+function bounceOut(t: number) {
+  const n = 7.5625;
+  const d = 2.75;
+  if (t < 1 / d) return n * t * t;
+  if (t < 2 / d) return n * (t -= 1.5 / d) * t + 0.75;
+  if (t < 2.5 / d) return n * (t -= 2.25 / d) * t + 0.9375;
+  return n * (t -= 2.625 / d) * t + 0.984375;
+}
+/** Deterministic 0..1 noise per step, so a frame always renders the same (preview = export). */
+const stepRand = (p: number, steps: number) => {
+  const x = Math.sin(Math.floor(p * steps) * 12.9898 + 7.233) * 43758.5453;
+  return x - Math.floor(x);
+};
 
 function applyTransition(type: TransitionType, p: number, dir: 'in' | 'out', s: TrState, W: number, H: number) {
   const q = 1 - p; // amount remaining
@@ -202,24 +238,158 @@ function applyTransition(type: TransitionType, p: number, dir: 'in' | 'out', s: 
       s.rot += sign * q * 360;
       s.scale *= p;
       break;
+    case 'whipLeft':
+    case 'whipRight':
+      s.dx += (type === 'whipLeft' ? sign : -sign) * Math.pow(q, 2) * W * 1.1;
+      s.blur += q * 28;
+      break;
+    case 'zoomBlur':
+      s.scale *= 1 + 1.4 * q;
+      s.blur += q * 30;
+      s.alpha *= p;
+      break;
+    case 'swirl':
+      s.rot += sign * q * 540;
+      s.scale *= 0.15 + 0.85 * p;
+      s.blur += q * 8;
+      s.alpha *= p;
+      break;
+    case 'flipX':
+      s.sx *= Math.max(0.001, p);
+      break;
+    case 'flipY':
+      s.sy *= Math.max(0.001, p);
+      break;
+    case 'rotateIn':
+      s.rot += sign * q * 90;
+      s.scale *= 0.75 + 0.25 * p;
+      s.alpha *= p;
+      break;
+    case 'squeezeH':
+      s.sx *= Math.max(0.001, p);
+      s.sy *= 1 + 0.25 * q;
+      s.alpha *= Math.min(1, p * 2);
+      break;
+    case 'squeezeV':
+      s.sy *= Math.max(0.001, p);
+      s.sx *= 1 + 0.25 * q;
+      s.alpha *= Math.min(1, p * 2);
+      break;
+    case 'stretch':
+      s.sx *= 1 + 2 * q;
+      s.sy *= 1 / (1 + 0.6 * q);
+      s.blur += q * 10;
+      s.alpha *= p;
+      break;
+    case 'bounce':
+      s.dy -= (1 - bounceOut(p)) * H * 0.9;
+      break;
+    case 'dropIn':
+      s.dy -= (1 - backOut(p)) * H * 0.35;
+      s.alpha *= Math.min(1, p * 2.5);
+      break;
+    case 'elastic':
+      s.scale *= Math.max(0, elasticOut(p));
+      break;
+    case 'shake':
+      s.dx += Math.sin(p * 70) * q * W * 0.035;
+      s.dy += Math.cos(p * 53) * q * H * 0.025;
+      s.alpha *= Math.min(1, p * 4);
+      break;
+    case 'clockWipe':
+      s.clip = (c) => {
+        const R = Math.hypot(W, H);
+        c.moveTo(W / 2, H / 2);
+        c.arc(W / 2, H / 2, R, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * p);
+        c.closePath();
+      };
+      break;
+    case 'barnDoor':
+      s.clip = (c) => c.rect((W * q) / 2, 0, W * p, H);
+      break;
+    case 'barnDoorV':
+      s.clip = (c) => c.rect(0, (H * q) / 2, W, H * p);
+      break;
+    case 'diamond':
+      s.clip = (c) => {
+        const R = (W + H) * 0.5 * p;
+        c.moveTo(W / 2, H / 2 - R);
+        c.lineTo(W / 2 + R, H / 2);
+        c.lineTo(W / 2, H / 2 + R);
+        c.lineTo(W / 2 - R, H / 2);
+        c.closePath();
+      };
+      break;
+    case 'blinds':
+      s.clip = (c) => {
+        const n = 8;
+        for (let i = 0; i < n; i++) c.rect(0, (i * H) / n, W, (H / n) * p);
+      };
+      break;
+    case 'wipeDiag':
+      s.clip = (c) => {
+        const d = (W + H) * p;
+        c.moveTo(0, 0);
+        c.lineTo(d, 0);
+        c.lineTo(0, d);
+        c.closePath();
+      };
+      break;
+    case 'circleCorner':
+      s.clip = (c) => c.arc(0, H, Math.hypot(W, H) * p, 0, Math.PI * 2);
+      break;
+    case 'flash':
+      s.overlay = { color: '#fff', a: Math.pow(q, 1.6) };
+      break;
+    case 'lightLeak':
+      s.overlay = { color: '#ffa24d', a: q * 0.85 };
+      s.alpha *= Math.min(1, p * 2);
+      break;
+    case 'glitch':
+      if (q > 0.02) {
+        s.dx += (stepRand(p, 24) - 0.5) * q * W * 0.12;
+        s.dy += (stepRand(p + 0.37, 24) - 0.5) * q * H * 0.04;
+        s.alpha *= stepRand(p + 0.71, 24) > 0.35 * q ? 1 : 0.2;
+        s.sx *= 1 + (stepRand(p + 0.13, 24) - 0.5) * q * 0.2;
+      }
+      break;
+    case 'pixelate':
+      s.pix = Math.max(s.pix, q * 0.08);
+      s.alpha *= Math.min(1, p * 1.5);
+      break;
     case 'typewriter':
       s.chars = Math.min(s.chars, p);
+      break;
+    case 'wordByWord':
+      s.chars = Math.min(s.chars, p);
+      s.words = true;
+      break;
+    case 'rise':
+      s.dy += sign * q * H * 0.05;
+      s.alpha *= p;
+      break;
+    case 'tracking':
+      s.track += q * 60;
+      s.alpha *= p;
+      break;
+    case 'flicker':
+      if (p < 1) s.alpha *= (stepRand(p, 16) > 0.45 ? 1 : 0.12) * Math.min(1, 0.3 + p);
       break;
   }
 }
 
 function transitionState(c: Clip, lt: number, tail: boolean, W: number, H: number): TrState {
-  const s: TrState = { alpha: 1, dx: 0, dy: 0, scale: 1, rot: 0, blur: 0, chars: 1, clip: null, overlay: null };
+  const s: TrState = { alpha: 1, dx: 0, dy: 0, scale: 1, rot: 0, blur: 0, chars: 1, words: false, track: 0, sx: 1, sy: 1, pix: 0, clip: null, overlay: null };
   if (tail) return s;
   const ti = c.transIn;
   if (ti.type !== 'none' && ti.dur > 0 && lt < ti.dur) {
-    const p = ti.type === 'typewriter' ? lt / ti.dur : easeInOut(lt / ti.dur);
+    const p = LINEAR_TRANSITIONS.has(ti.type) ? lt / ti.dur : easeInOut(lt / ti.dur);
     applyTransition(ti.type, p, 'in', s, W, H);
   }
   const to = c.transOut;
   const rem = c.dur - lt;
   if (to.type !== 'none' && to.dur > 0 && rem < to.dur) {
-    const p = to.type === 'typewriter' ? rem / to.dur : easeInOut(rem / to.dur);
+    const p = LINEAR_TRANSITIONS.has(to.type) ? rem / to.dur : easeInOut(rem / to.dur);
     applyTransition(to.type === 'crossDissolve' ? 'fade' : to.type, p, 'out', s, W, H);
   }
   return s;
@@ -358,14 +528,15 @@ function drawLayer(ctx: Canvas2D, p: Project, layer: ActiveLayer, src: SourcePro
     L.filter = colorFilter(c, lt, tr.blur, k);
     L.drawImage(ctx.canvas as CanvasImageSource, 0, 0);
     L.filter = 'none';
-    pixelate(L, W, H, propAt(c, 'pixelate', lt) * k);
+    pixelate(L, W, H, Math.max(propAt(c, 'pixelate', lt) * k, tr.pix * Math.min(W, H)));
+    applyGrade(L, c, lt, k);
     tintAndVignette(L, c, lt, W, H, cx, cy, bw, bh);
   } else {
     let source: Source | null = null;
     let sw = p.width;
     let sh = p.height;
     if (c.kind === 'text' && c.text) {
-      source = renderText(c.text, tr.chars);
+      source = renderText(tr.track ? { ...c.text, letterSpacing: c.text.letterSpacing + tr.track } : c.text, tr.chars, tr.words);
       sw = source.width;
       sh = source.height;
     } else if (c.kind === 'video' || c.kind === 'image') {
@@ -408,8 +579,8 @@ function drawLayer(ctx: Canvas2D, p: Project, layer: ActiveLayer, src: SourcePro
 
     cx = (p.width / 2 + x) * k + tr.dx;
     cy = (p.height / 2 + y) * k + tr.dy;
-    bw = w * k * tr.scale;
-    bh = h * k * tr.scale;
+    bw = w * k * tr.scale * tr.sx;
+    bh = h * k * tr.scale * tr.sy;
 
     const cl = propAt(c, 'cropL', lt) / 100;
     const cr = propAt(c, 'cropR', lt) / 100;
@@ -460,7 +631,8 @@ function drawLayer(ctx: Canvas2D, p: Project, layer: ActiveLayer, src: SourcePro
       L.stroke(shape);
     }
     L.setTransform(1, 0, 0, 1, 0, 0);
-    pixelate(L, W, H, propAt(c, 'pixelate', lt) * k);
+    pixelate(L, W, H, Math.max(propAt(c, 'pixelate', lt) * k, tr.pix * Math.min(W, H)));
+    applyGrade(L, c, lt, k);
     tintAndVignette(L, c, lt, W, H, cx, cy, bw, bh);
   }
 

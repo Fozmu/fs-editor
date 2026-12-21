@@ -72,6 +72,30 @@ export function WhatsNew() {
             </p>
           </div>
         </div>
+        <div className="wn-feature">
+          <span className="wn-ico">
+            <Icon name="adjust" size={18} />
+          </span>
+          <div>
+            <b>57 color looks + color grading</b>
+            <p>
+              Cinematic, film, mood, stylized and black &amp; white looks in <b>Effects</b>. New <b>Color Grading</b> and <b>Stylize</b> controls: exposure,
+              vibrance, shadows/highlights, split toning, color pop, duotone, glow, sharpen, RGB split, film grain, VHS scanlines and posterize.
+            </p>
+          </div>
+        </div>
+        <div className="wn-feature">
+          <span className="wn-ico">
+            <Icon name="sparkle" size={18} />
+          </span>
+          <div>
+            <b>48 transitions &amp; text animations</b>
+            <p>
+              Whip pans, zoom blur, swirl, flips, bounce, elastic pop, shake, clock wipe, barn doors, blinds, diamond, glitch, pixelate, light leak, plus text
+              animations like word-by-word, rise, tracking and neon flicker. Hover a tile in <b>Effects</b> to preview it; 14 new animated titles in <b>Titles</b>.
+            </p>
+          </div>
+        </div>
         <div className="tour-foot">
           <span className="spacer" style={{ flex: 1 }} />
           <button className="btn primary sm" onClick={close} autoFocus>

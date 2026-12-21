@@ -63,6 +63,10 @@ Every pull request also builds the installer — download it from the workflow r
 
 **Background removal** — on-device cutout for photos (U²-Net/silueta model bundled, runs offline), adjustable threshold, softness and feather; non-destructive with "Restore original"
 
+**Color** — 57 looks in 6 categories; GPU (WebGL2) grading pass: exposure, vibrance, shadows/highlights, fade, split toning, color pop, duotone; stylize: glow, sharpen, RGB split, grain, scanlines, posterize — all keyframeable
+
+**Transitions & text animations** — 48 in 5 categories (basic, motion, wipe & shape, stylized, text) with hover previews; 26 title presets
+
 **Virtual cameras** — one shot becomes a multi-cam edit: wide / medium / close-up / side / low / dutch framings, cut every N seconds, on music beats or at markers, with push-in or handheld drift; never shows frame edges
 
 **Titles** — 12 presets, any font/size/weight, stroke, shadow, background box, typewriter animation
