@@ -81,7 +81,21 @@ Press `?` in the app for all keyboard shortcuts.
 
 ## Website
 
-`site/` is https://editor.fozmu.com, published by Netlify on every push to `main` (no build step). `world.js` is the three.js scroll scene, `index.html` the text and layout; three.js and the fonts are self-hosted. The download buttons ask GitHub for the newest release, so shipping a new version needs no site change.
+`site/` is https://editor.fozmu.com, published by Netlify on every push to `main` (no build step). The page alternates scroll scenes and things to try, then loops back to the start; three.js and the fonts are self-hosted. The download buttons ask GitHub for the newest release, so shipping a new version needs no site change.
+
+```
+index.html, page.css   text and layout
+world.js               the 3D scroll scene: camera shots, time of day, the loop
+land.js, gfx.js        terrain, trees, water, materials; volumetric light, bloom, grading
+play.js                the mini editor under "Try it"
+film.js, tour.js       the scrolled footage; the feature demos
+fx.js, looks.js        WebGL looks, transitions and titles shared by those three
+clips.js, media/       the test clips
+```
+
+Files in `img/`, `fonts/`, `vendor/` and `media/` are cached for a year: rename them when they change.
+
+The footage in `site/media/` is cut from [Cappadocia 4K](https://commons.wikimedia.org/wiki/File:Cappadocia_4K_-_TURKEY.webm) by yasin ilcebay, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). Keep the credit on the page. The green screen balloon is our own render.
 
 Preview: `python3 -m http.server -d site`
 
