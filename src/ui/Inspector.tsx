@@ -7,6 +7,7 @@ import { hasAudio } from '../engine/audio';
 import { Icon } from './Icon';
 import { applyShot, SHOTS } from '../engine/vcam';
 import { NumField, Section, Slider } from './common';
+import { usePrefs, type InspTab } from './prefs';
 
 export const KIND_COLOR: Record<Clip['kind'], string> = {
   video: 'var(--clipVideo)',
@@ -28,13 +29,40 @@ const GROUP_TITLES: Record<PropDef['group'], string> = {
   audio: 'Audio',
 };
 
+const TAB_OF_GROUP: Record<PropDef['group'], InspTab> = {
+  transform: 'edit',
+  crop: 'effects',
+  key: 'color',
+  color: 'color',
+  grade: 'color',
+  stylize: 'effects',
+  effects: 'effects',
+  audio: 'audio',
+};
+
+const GROUP_ORDER: PropDef['group'][] = ['transform', 'color', 'grade', 'key', 'crop', 'stylize', 'effects', 'audio'];
+
+const INSP_TABS: { id: InspTab; label: string; icon: string; tip: string; show: (c: Clip, groups: PropDef['group'][]) => boolean }[] = [
+  { id: 'edit', label: 'Edit', icon: 'move', tip: 'Position, size, speed, text and framing', show: () => true },
+  { id: 'animate', label: 'Animate', icon: 'sparkle', tip: 'One-click animations and transitions', show: (c) => c.kind !== 'audio' },
+  { id: 'color', label: 'Color', icon: 'palette', tip: 'Looks, color correction, grading and chroma key', show: (_c, g) => g.some((x) => TAB_OF_GROUP[x] === 'color') },
+  { id: 'effects', label: 'Effects', icon: 'wand', tip: 'Crop, blur, glow, grain and more', show: (_c, g) => g.some((x) => TAB_OF_GROUP[x] === 'effects') },
+  { id: 'audio', label: 'Audio', icon: 'speaker', tip: 'Volume, fades and pan', show: (_c, g) => g.includes('audio') },
+];
+
 export function Inspector() {
   const sel = useStore((s) => s.selection);
   const clip = useStore((s) => (s.selection.length === 1 ? s.project.clips.find((c) => c.id === s.selection[0]) : undefined));
   return (
     <div className="panel right">
-      <div className="tabs">
-        <span className="tab on">Effect Controls</span>
+      <div className="panel-head">
+        <div className="panel-title">
+          <b>{clip ? 'Edit clip' : sel.length > 1 ? 'Selection' : 'Project'}</b>
+          <small>{clip ? 'Changes apply to the selected clip' : sel.length > 1 ? 'Several clips selected' : 'Pick a clip to edit it'}</small>
+        </div>
+        <button className="ibtn sm" title="Hide panel" onClick={() => usePrefs.getState().set({ inspOpen: false })}>
+          <Icon name="chevR" size={14} />
+        </button>
       </div>
       <div className="panel-body">{clip ? <ClipInspector clip={clip} /> : sel.length > 1 ? <Multi n={sel.length} /> : <ProjectInfo />}</div>
     </div>
@@ -107,6 +135,10 @@ function ClipInspector({ clip }: { clip: Clip }) {
   const inClip = playhead >= clip.start && playhead <= clip.start + clip.dur;
   const groups = groupsFor(clip.kind).filter((g) => g !== 'audio' || hasAudio(project, clip));
   const upd = (fn: (c: Clip) => void, history = true) => st().updateClip(clip.id, fn, history);
+  const want = usePrefs((s) => s.inspTab);
+  const tabs = INSP_TABS.filter((t) => t.show(clip, groups));
+  const tab: InspTab = tabs.some((t) => t.id === want) ? want : 'edit';
+  const inTab = (g: PropDef['group']) => TAB_OF_GROUP[g] === tab;
 
   return (
     <div>
@@ -119,8 +151,16 @@ function ClipInspector({ clip }: { clip: Clip }) {
         {media && media.width ? ` · ${media.width}×${media.height}` : ''}
         {!inClip && <div style={{ color: 'var(--warn)', marginTop: 4 }}>Playhead is outside this clip — keyframes are set at the nearest edge.</div>}
       </div>
+      <div className="insp-tabs" role="tablist">
+        {tabs.map((t) => (
+          <button key={t.id} role="tab" className={tab === t.id ? 'on' : ''} onClick={() => usePrefs.getState().set({ inspTab: t.id })} title={t.tip}>
+            <Icon name={t.icon} size={16} />
+            <span>{t.label}</span>
+          </button>
+        ))}
+      </div>
 
-      <Section title="Clip">
+      {tab === 'edit' && <Section title="Clip">
         {clip.kind !== 'adjust' && clip.kind !== 'audio' && clip.kind !== 'solid' && (
           <div className="row plain">
             <label>Scale to frame</label>
@@ -200,10 +240,10 @@ function ClipInspector({ clip }: { clip: Clip }) {
             <input type="color" value={clip.color ?? '#000000'} onChange={(e) => upd((c) => void (c.color = e.target.value), false)} onBlur={() => upd(() => {})} />
           </div>
         )}
-      </Section>
+      </Section>}
 
-      {clip.kind === 'text' && clip.text && <TextSection clip={clip} />}
-      {(clip.kind === 'video' || clip.kind === 'image') && (
+      {tab === 'edit' && clip.kind === 'text' && clip.text && <TextSection clip={clip} />}
+      {tab === 'edit' && (clip.kind === 'video' || clip.kind === 'image') && (
         <Section title="Camera Angle">
           <div className="chip-row">
             {SHOTS.map((sh) => (
@@ -222,7 +262,7 @@ function ClipInspector({ clip }: { clip: Clip }) {
           </button>
         </Section>
       )}
-      {clip.kind === 'image' && clip.mediaId && (
+      {tab === 'edit' && clip.kind === 'image' && clip.mediaId && (
         <Section title="Background">
           <div className="chip-row">
             <button className="btn sm" onClick={() => st().set({ dialog: 'bgremove', bgTarget: { mediaId: clip.mediaId!, clipId: clip.id } })}>
@@ -245,18 +285,19 @@ function ClipInspector({ clip }: { clip: Clip }) {
         </Section>
       )}
 
-      {(clip.kind === 'video' || clip.kind === 'image') && <PipSection clip={clip} lt={lt} />}
+      {tab === 'edit' && (clip.kind === 'video' || clip.kind === 'image') && <PipSection clip={clip} lt={lt} />}
 
-      {clip.kind !== 'audio' && clip.kind !== 'adjust' && <AnimationSection clip={clip} />}
+      {tab === 'animate' && clip.kind !== 'audio' && clip.kind !== 'adjust' && <AnimationSection clip={clip} />}
 
-      {groups.map((g) => (
+      {groups
+        .filter(inTab)
+        .sort((a, b) => GROUP_ORDER.indexOf(a) - GROUP_ORDER.indexOf(b))
+        .map((g) => (
         <Section
           key={g}
           title={GROUP_TITLES[g]}
           defaultOpen={
-            g === 'grade' || g === 'stylize'
-              ? PROP_DEFS.some((d) => d.group === g && (clip.props[d.key] !== undefined || clip.keys[d.key]))
-              : g !== 'crop' && g !== 'effects' && (g !== 'key' || !!clip.keyColor)
+            g === 'grade' ? PROP_DEFS.some((d) => d.group === g && (clip.props[d.key] !== undefined || clip.keys[d.key])) : g !== 'key' || !!clip.keyColor
           }
           right={
             <button className="ibtn sm" title="Reset section" onClick={() => st().resetProps(clip.id, PROP_DEFS.filter((d) => d.group === g).map((d) => d.key))}>
@@ -294,7 +335,7 @@ function ClipInspector({ clip }: { clip: Clip }) {
         </Section>
       ))}
 
-      {clip.kind !== 'audio' && <TransitionSection clip={clip} />}
+      {tab === 'animate' && clip.kind !== 'audio' && <TransitionSection clip={clip} />}
     </div>
   );
 }

@@ -204,4 +204,26 @@ export interface Project {
   updatedAt: number;
   /** Desktop: where this project was last saved as a .fsproj file. */
   filePath?: string;
+  /** 1.3.1: name of the video (timeline) that is open; its contents are the top-level fields above. */
+  seqId?: string;
+  seqName?: string;
+  /** 1.3.1: the project's other videos, parked while another one is open. Media is shared. */
+  sequences?: Sequence[];
+  /** Tab position of the open video among all videos. */
+  seqIndex?: number;
+}
+
+/** One video (timeline) of a project. The open one lives in the Project's own fields. */
+export interface Sequence {
+  id: string;
+  name: string;
+  width: number;
+  height: number;
+  fps: number;
+  bg: string;
+  tracks: Track[];
+  clips: Clip[];
+  markers: Marker[];
+  inPoint: number | null;
+  outPoint: number | null;
 }

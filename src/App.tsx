@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useStore } from './store';
 import { getMeta, loadProject, requestPersistence, saveProject, setMeta } from './engine/storage';
 import { restoreMedia } from './engine/media';
-import { LeftPanel } from './ui/LeftPanel';
+import { LeftPanel, Rail } from './ui/LeftPanel';
 import { Viewer } from './ui/Viewer';
 import { Inspector } from './ui/Inspector';
 import { Timeline } from './ui/Timeline';
@@ -17,6 +17,8 @@ import { importViaPicker } from './ui/actions';
 import { DesktopUI } from './ui/DesktopUI';
 import { saveProjectFile } from './ui/projectActions';
 import { desktop } from './desktop';
+import { CommandPalette } from './ui/CommandPalette';
+import { installPrefs, usePrefs } from './ui/prefs';
 
 function usePersistence() {
   const [ready, setReady] = useState(false);
@@ -116,6 +118,12 @@ export default function App() {
   const [dragging, setDragging] = useState(false);
 
   useEffect(() => installShortcuts(), []);
+  useEffect(() => installPrefs(), []);
+  const libOpen = usePrefs((s) => s.libOpen);
+  const inspOpen = usePrefs((s) => s.inspOpen);
+  const labels = usePrefs((s) => s.labels);
+  const canUndo = useStore((s) => s.past.length > 0);
+  const canRedo = useStore((s) => s.future.length > 0);
 
   useEffect(() => {
     if (!ready) return;
@@ -155,36 +163,72 @@ export default function App() {
 
   return (
     <div
-      className={'app' + (dragging ? ' dragging' : '')}
-      style={{ ['--left-w' as string]: sizes.left + 'px', ['--right-w' as string]: sizes.right + 'px', ['--tl-h' as string]: sizes.tl + 'px' }}
+      className={'app' + (dragging ? ' dragging' : '') + (libOpen ? '' : ' no-lib') + (inspOpen ? '' : ' no-insp')}
+      style={{
+        ['--left-w' as string]: (libOpen ? sizes.left : 0) + 'px',
+        ['--right-w' as string]: (inspOpen ? sizes.right : 0) + 'px',
+        ['--rail-w' as string]: (labels ? 72 : 52) + 'px',
+        ['--tl-h' as string]: sizes.tl + 'px',
+      }}
       onContextMenu={(e) => e.preventDefault()}
     >
       <header className="topbar">
-        <div className="brand">
+        <div className="brand" title={`F.S. Editor v${__APP_VERSION__} by Fozmu Studios`}>
           <div className="brand-badge">
             <Logo size={18} />
           </div>
-          F.S. Editor <small>by Fozmu Studios</small>
-          <span className="app-ver" title="F.S. Editor version">
-            v{__APP_VERSION__}
-          </span>
+          <span className="brand-name">F.S. Editor</span>
+          <span className="app-ver">v{__APP_VERSION__}</span>
         </div>
-        <input
-          className="proj-name"
-          value={name}
-          onChange={(e) => useStore.getState().edit((p) => void (p.name = e.target.value), false)}
-          onKeyDown={(e) => {
-            e.stopPropagation();
-            if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
-          }}
-          title="Project name"
-        />
-        <span className="status">
-          {w}×{h} · {fps} fps
-        </span>
+        <div className="proj-pill">
+          <input
+            className="proj-name"
+            value={name}
+            onChange={(e) => useStore.getState().edit((p) => void (p.name = e.target.value), false)}
+            onKeyDown={(e) => {
+              e.stopPropagation();
+              if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
+            }}
+            title="Project name (click to rename)"
+          />
+          <button className="status" onClick={() => useStore.setState({ dialog: 'settings' })} title="Sequence settings: size and frame rate">
+            {w}×{h} · {fps} fps
+          </button>
+        </div>
+        <div className="tb-group">
+          <button className="ibtn" disabled={!canUndo} onClick={() => useStore.getState().undo()} title={`Undo (${MOD}+Z)`}>
+            <Icon name="undo" />
+          </button>
+          <button className="ibtn" disabled={!canRedo} onClick={() => useStore.getState().redo()} title={`Redo (${MOD}+Shift+Z)`}>
+            <Icon name="redo" />
+          </button>
+        </div>
+        <span className="spacer" />
+        <button className="cmd-bar" onClick={() => useStore.setState({ dialog: 'palette', playing: false })} title="Find any action, transition, look or text style">
+          <Icon name="search" size={15} />
+          <span>Search actions, effects, looks…</span>
+          <kbd>{MOD}+P</kbd>
+        </button>
         <span className="spacer" />
         <div className="tb-group">
-          <button className="btn ghost" onClick={() => useStore.setState({ dialog: 'projects' })} title="Projects">
+          <button className={'ibtn' + (libOpen ? ' on' : '')} onClick={() => usePrefs.getState().set({ libOpen: !libOpen })} title={`Library panel (${MOD}+B)`}>
+            <Icon name="panelL" />
+          </button>
+          <button className={'ibtn' + (inspOpen ? ' on' : '')} onClick={() => usePrefs.getState().set({ inspOpen: !inspOpen })} title={`Clip settings panel (${MOD}+J)`}>
+            <Icon name="panelR" />
+          </button>
+          <span className="tb-sep" />
+          <button className="ibtn" onClick={() => useStore.setState({ dialog: 'prefs' })} title="Appearance & preferences">
+            <Icon name="sliders" />
+          </button>
+          <button className="ibtn" onClick={() => useStore.setState({ dialog: 'shortcuts' })} title="Keyboard shortcuts (?)">
+            <Icon name="keyboard" />
+          </button>
+          <button className="ibtn" onClick={() => useStore.setState({ dialog: 'tour' })} title="Show the tour">
+            <Icon name="help" />
+          </button>
+          <span className="tb-sep" />
+          <button className="btn ghost" onClick={() => useStore.setState({ dialog: 'projects' })} title="All projects">
             <Icon name="folder" size={14} /> Projects
           </button>
           {desktop && (
@@ -192,28 +236,20 @@ export default function App() {
               <Icon name="download" size={14} /> Save
             </button>
           )}
-          <button className="btn ghost" onClick={importViaPicker} title={`Import media (${MOD}+I)`}>
+          <button className="btn" onClick={importViaPicker} title={`Import media (${MOD}+I)`}>
             <Icon name="upload" size={14} /> Import
           </button>
-          <button className="ibtn" onClick={() => useStore.setState({ dialog: 'settings' })} title="Sequence settings">
-            <Icon name="settings" />
-          </button>
-          <button className="ibtn" onClick={() => useStore.setState({ dialog: 'tour' })} title="Show tutorial">
-            <Icon name="sparkle" />
-          </button>
-          <button className="ibtn" onClick={() => useStore.setState({ dialog: 'shortcuts' })} title="Keyboard shortcuts (?)">
-            <Icon name="keyboard" />
-          </button>
         </div>
-        <button className="btn primary" onClick={() => useStore.setState({ dialog: 'export', playing: false })} title={`Export (${MOD}+E)`}>
+        <button className="btn primary export-btn" onClick={() => useStore.setState({ dialog: 'export', playing: false })} title={`Export (${MOD}+E)`}>
           <Icon name="download" size={14} /> Export
         </button>
       </header>
-      <LeftPanel />
-      <div className="split-v" style={{ gridArea: 'lsplit' }} onPointerDown={drag('left')} />
+      <Rail />
+      {libOpen && <LeftPanel />}
+      {libOpen && <div className="split-v" style={{ gridArea: 'lsplit' }} onPointerDown={drag('left')} />}
       <Viewer />
-      <div className="split-v" style={{ gridArea: 'rsplit' }} onPointerDown={drag('right')} />
-      <Inspector />
+      {inspOpen && <div className="split-v" style={{ gridArea: 'rsplit' }} onPointerDown={drag('right')} />}
+      {inspOpen && <Inspector />}
       <div className="split-h" onPointerDown={drag('tl')} />
       <Timeline />
       <Dialogs />
@@ -222,6 +258,7 @@ export default function App() {
       <DesktopUI />
       <Tour />
       <WhatsNew />
+      <CommandPalette />
     </div>
   );
 }

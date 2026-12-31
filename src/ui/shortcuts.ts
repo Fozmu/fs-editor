@@ -3,6 +3,9 @@ import { clipEnd, projectDuration } from '../engine/project';
 import { TEXT_PRESETS } from '../engine/presets';
 import { addTextPreset, importViaPicker } from './actions';
 import { createProject, openProjectDialog, saveProjectFile } from './projectActions';
+import { usePrefs } from './prefs';
+import { toggleFocus } from './CommandPalette';
+import { newVideoFromSelection } from '../engine/sequences';
 
 function editPoints() {
   const p = useStore.getState().project;
@@ -65,7 +68,17 @@ export function installShortcuts() {
           openProjectDialog();
           return handled();
         case 'n':
-          createProject();
+          if (e.shiftKey) newVideoFromSelection();
+          else createProject();
+          return handled();
+        case 'p':
+          st.set({ dialog: 'palette', playing: false });
+          return handled();
+        case 'b':
+          usePrefs.getState().set({ libOpen: !usePrefs.getState().libOpen });
+          return handled();
+        case 'j':
+          usePrefs.getState().set({ inspOpen: !usePrefs.getState().inspOpen });
           return handled();
       }
       return;
@@ -184,6 +197,13 @@ export function installShortcuts() {
       case '?':
         st.set({ dialog: 'shortcuts' });
         return handled();
+      case '/':
+        st.set({ dialog: 'palette', playing: false });
+        return handled();
+      case 'f':
+      case 'F':
+        toggleFocus();
+        return handled();
     }
   };
   window.addEventListener('keydown', onKey);
@@ -222,5 +242,9 @@ export function runCommand(cmd: string) {
       return st.set({ dialog: 'shortcuts' });
     case 'tour':
       return st.set({ dialog: 'tour' });
+    case 'palette':
+      return st.set({ dialog: 'palette' });
+    case 'prefs':
+      return st.set({ dialog: 'prefs' });
   }
 }
