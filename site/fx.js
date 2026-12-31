@@ -1,0 +1,111 @@
+// Small GPU compositor shared by the playbox and the feature tabs: two video frames, a transition between them,
+// a colour grade per clip, a green-screen key and one overlay (titles). Plain WebGL, no library.
+import { GRADE_SRC } from './looks.js';
+
+export const TRANS = ['None', 'Cross Dissolve', 'Dip to Black', 'Whip Pan Left', 'Zoom Blur', 'Iris Round', 'Clock Wipe', 'Glitch', 'Pixelate', 'Slide Up', 'Blinds', 'Light Leak', 'Swirl', 'Barn Doors', 'Diagonal Wipe', 'Squeeze', 'Diamond'];
+const VS = 'attribute vec2 p; varying vec2 u; void main(){ u = p * .5 + .5; gl_Position = vec4(p, 0., 1.); }';
+const FS = `precision highp float;
+uniform sampler2D tA, tB, tT, tG; uniform vec4 mA, mB; uniform vec2 aA, aB, aG, res; uniform vec4 gA[4], gB[4]; uniform int kind; uniform float k, time, over, wipe; uniform vec4 key; varying vec2 u;
+int side; // which clip look() reads
+vec2 place(vec2 p, vec4 m, vec2 fit){ p -= .5; p.x *= res.x / res.y; float c = cos(m.w), s = sin(m.w); p = mat2(c, -s, s, c) * p; p.x *= res.y / res.x; p = (p - m.yz) / m.x; return p * fit + .5; }
+vec2 mir(vec2 p){ return 1. - abs(1. - mod(p, 2.)); }
+vec3 A(vec2 p){ return texture2D(tA, mir(place(p, mA, aA))).rgb; }
+vec3 B(vec2 p){ return texture2D(tB, mir(place(p, mB, aB))).rgb; }
+vec3 raw(vec2 p){ return side == 0 ? A(p) : B(p); }
+float n1(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+vec3 look(vec2 p){
+  float e = k * k * (3. - 2. * k), s = side == 0 ? 0. : 1., o = side == 0 ? k : 1. - k;
+  if (kind == 3) { vec3 c = vec3(0.); float w = sin(k * 3.1416) * .22; float j = n1(p + time) - .5; for (int i = 0; i < 18; i++) { c += raw(vec2(p.x + (side == 0 ? e : e - 1.) * 1.6 + ((float(i) + j) / 17. - .5) * w, p.y)); } return c / 18.; }
+  if (kind == 4) { vec3 c = vec3(0.); float w = o * o * .6, j = n1(p + time); for (int i = 0; i < 16; i++) { float f = .6 + (float(i) + j) / 26., z = side == 0 ? 1. - w * f : 1. + w * f; c += raw((p - .5) * z + .5); } return c / 16.; }
+  if (kind == 7) { float h = sin(k * 3.1416), b = floor(p.y * 14. + floor(time * 18.) * 3.); vec2 q = p + vec2((n1(vec2(b, floor(time * 22.))) - .5) * .22 * h * step(.45, n1(vec2(b, 4.))), 0.); return vec3(raw(q + vec2(.018 * h, 0.)).r, raw(q).g, raw(q - vec2(.018 * h, 0.)).b); }
+  if (kind == 8) { float h = sin(k * 3.1416), s2 = mix(400., 14., sqrt(h)); vec2 g = vec2(s2 * res.x / res.y, s2); return raw((floor(p * g) + .5) / g); }
+  if (kind == 9) return raw(vec2(p.x, p.y - e + s));
+  if (kind == 12) { vec2 q = p - .5; q.x *= res.x / res.y; float r = length(q), a = o * 5. * smoothstep(.9, 0., r); q = mat2(cos(a), -sin(a), sin(a), cos(a)) * q; q.x *= res.y / res.x; return raw(q + .5); }
+  if (kind == 15) { float w = side == 0 ? 1. - e : e, x0 = side == 0 ? 0. : 1. - e; return raw(vec2((p.x - x0) / max(w, .001), p.y)); }
+  return raw(p);
+}
+${GRADE_SRC}
+float mask(){
+  float e = k * k * (3. - 2. * k); vec2 q = u - .5; q.x *= res.x / res.y; float f = 2. / res.y;
+  if (kind == 1 || kind == 11 || kind == 12) return e;
+  if (kind == 2 || kind == 7 || kind == 8 || kind == 4) return smoothstep(.42, .58, k);
+  if (kind == 3) return step(1. - e * 1.6 + .3 * (1. - e), u.x);
+  if (kind == 5) return smoothstep(f, -f, length(q) - e * 1.05);
+  if (kind == 6) return smoothstep(.004, -.004, fract(atan(q.x, q.y) / 6.28318 + 1.) - e * 1.01 + .003);
+  if (kind == 9) return step(u.y, e);
+  if (kind == 10) return step(fract(u.y * 9.), e);
+  if (kind == 13) return step(abs(u.x - .5), e * .5);
+  if (kind == 14) return smoothstep(.01, -.01, (u.x + 1. - u.y) * .5 - e * 1.02 + .01);
+  if (kind == 15) return step(1. - e, u.x);
+  if (kind == 16) return smoothstep(f, -f, abs(q.x) + abs(q.y) - e * 1.45);
+  return step(.5, k);
+}
+void main(){
+  float m = kind == 0 ? step(.5, k) : mask(); vec3 a = vec3(0.), b = vec3(0.);
+  if (m < 1.) { side = 0; a = grade(gA[0], gA[1], gA[2], gA[3], u, res, time); if (u.x < wipe) a = A(u); }
+  if (m > 0.) { side = 1; b = grade(gB[0], gB[1], gB[2], gB[3], u, res, time); }
+  vec3 c = mix(a, b, m);
+  if (key.x > 0.) {                                             // chroma key: distance to green in colour space, soft edge, green spill removed
+    vec3 s = A(u); vec2 uv = vec2(dot(s, vec3(-.169, -.331, .5)), dot(s, vec3(.5, -.419, -.081))), g = vec2(dot(vec3(0., key.y, key.z), vec3(-.169, -.331, .5)), dot(vec3(0., key.y, key.z), vec3(.5, -.419, -.081)));
+    float al = smoothstep(key.x, key.x + key.w + .001, distance(uv, g)); s.g = min(s.g, mix(s.g, max(s.r, s.b), .9)); c = mix(texture2D(tG, mir((u - .5) * aG + .5)).rgb, s, al);
+  }
+  if (kind == 2) c *= smoothstep(0., .42, abs(k - .5) );
+  if (kind == 11) c += vec3(1., .48, .16) * sin(k * 3.1416) * smoothstep(1.1, 0., distance(u, vec2(k * 1.6 - .3, .7))) * 1.3;
+  vec4 t = texture2D(tT, u); c = mix(c, t.rgb / max(t.a, .001), t.a * over);
+  gl_FragColor = vec4(c, 1.);
+}`;
+
+export function createFx(canvas) {
+  const gl = canvas.getContext('webgl', { alpha: false, antialias: false, preserveDrawingBuffer: true, powerPreference: 'high-performance' }); if (!gl) return null;
+  const sh = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) console.error(gl.getShaderInfoLog(o)); return o; };
+  const pr = gl.createProgram(); gl.attachShader(pr, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(pr); gl.useProgram(pr);
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW); const loc = gl.getAttribLocation(pr, 'p'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+  const U = {}, un = (n) => (U[n] ??= gl.getUniformLocation(pr, n));
+  const tex = {}; ['tA', 'tB', 'tT', 'tG'].forEach((n, i) => { const t = tex[n] = gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t); for (const [a, b] of [[gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR]]) gl.texParameteri(gl.TEXTURE_2D, a, b); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([10, 13, 15, i === 2 ? 0 : 255])); gl.uniform1i(un(n), i); });
+  gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+  const size = {}, ok = (v) => v && (v.readyState === undefined || v.readyState >= 2) && (v.videoWidth || v.naturalWidth || v.width);
+  function put(n, src) { if (!ok(src)) return; gl.activeTexture(gl.TEXTURE0 + ['tA', 'tB', 'tT', 'tG'].indexOf(n)); if (n === 'tT') gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); try { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src); } catch { /* frame not ready */ } if (n === 'tT') gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); size[n] = (src.videoWidth || src.naturalWidth || src.width) / (src.videoHeight || src.naturalHeight || src.height); }
+  const fit = (n) => { const r = (size[n] || 1.7778) / (canvas.width / canvas.height); return r > 1 ? [1 / r, 1] : [1, r]; };      // fill the frame, crop the rest
+  return {
+    gl, put,
+    draw({ a, b, bg, text, mA = [1, 0, 0, 0], mB = [1, 0, 0, 0], gA, gB, kind = 0, k = 0, time = 0, over = 0, wipe = -1, key = [0, 0, 0, 0] }) {
+      if (a) put('tA', a); if (b) put('tB', b); if (bg) put('tG', bg); if (text) put('tT', text);
+      gl.viewport(0, 0, canvas.width, canvas.height); gl.uniform2f(un('res'), canvas.width, canvas.height);
+      gl.uniform2f(un('aA'), ...fit('tA')); gl.uniform2f(un('aB'), ...fit('tB')); gl.uniform2f(un('aG'), ...fit('tG')); gl.uniform4f(un('mA'), ...mA); gl.uniform4f(un('mB'), ...mB);
+      gl.uniform4fv(un('gA'), gA.flat()); gl.uniform4fv(un('gB'), (gB || gA).flat()); gl.uniform1i(un('kind'), kind); gl.uniform1f(un('k'), k); gl.uniform1f(un('time'), time % 10); gl.uniform1f(un('over'), over); gl.uniform1f(un('wipe'), wipe); gl.uniform4f(un('key'), ...key);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    },
+  };
+}
+/* ---------- moves, as [scale, x, y, rotation] at 0..1 of the clip ---------- */
+const ez = (t) => t * t * (3 - 2 * t);
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+export const MOVES = {
+  None: () => [1, 0, 0, 0],
+  'Zoom In': (p) => [1 + .35 * ez(p), 0, 0, 0],
+  'Zoom Out': (p) => [1.35 - .35 * ez(p), 0, 0, 0],
+  'Pan Left': (p) => [1.22, .1 - .2 * ez(p), 0, 0],
+  'Pop In': (p, t) => { const a = Math.min(1, t / .45) - 1; return [1 + (1 + 2.7 * a * a * a + 1.7 * a * a - 1) * .55 + .0001, 0, 0, 0].map((v, i) => (i ? v : Math.max(1, 1.55 - (1 + 2.7 * a * a * a + 1.7 * a * a) * .55))); },
+  Shake: (p, t) => [1.08, Math.sin(t * 41) * .012, Math.cos(t * 53) * .014, Math.sin(t * 37) * .009],
+};
+
+/* ---------- titles: the editor's presets, redrawn on a canvas ---------- */
+export const TITLES = ['Title', 'Neon', 'Outline', 'Caption', 'Typewriter', 'Glitch Title', 'Bounce Title', 'Tracking In'];
+export function createTitler() {
+  const canvas = document.createElement('canvas'); canvas.width = 1280; canvas.height = 720; const tx = canvas.getContext('2d');
+  return { canvas, draw(T, x) {
+  const p = x - T.s, e = T.s + T.d - x, q = clamp(p / .5, 0, 1), o = clamp(e / .35, 0, 1), g = tx, s = T.style; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, 1280, 720); g.shadowBlur = 0; g.textAlign = 'center'; g.textBaseline = 'middle'; g.letterSpacing = '0px';
+  let str = T.text || ' ', size = 130, y = 360; const F = (w, z, f = 'Space Grotesk') => { let k = z; g.font = `${w} ${k}px "${f}",sans-serif`; while (g.measureText(str).width > 1140 && k > 30) { k -= 6; g.font = `${w} ${k}px "${f}",sans-serif`; } return k; };
+  g.globalAlpha = Math.min(1, q * 1.6) * o; g.translate(640, y);
+  if (s === 'Neon') { F(700, 140); const fl = p < .7 && Math.sin(p * 70) > .2 ? .35 : 1; g.globalAlpha *= fl; g.shadowColor = '#ff2bd6'; g.shadowBlur = 46; g.fillStyle = '#ffd6f7'; for (let i = 0; i < 3; i++) g.fillText(str, 0, 0); }
+  else if (s === 'Outline') { F(700, 160); g.lineWidth = 5; g.strokeStyle = '#fff'; g.lineJoin = 'round'; g.strokeText(str, 0, 0); g.save(); g.beginPath(); g.rect(-640, -120, 1280 * clamp((p - .4) / .8, 0, 1), 240); g.clip(); g.fillStyle = '#fff'; g.fillText(str, 0, 0); g.restore(); }
+  else if (s === 'Caption') { const k = F(600, 54), w = g.measureText(str).width; g.translate(0, 236 + (1 - q) * 30); g.fillStyle = 'rgba(0,0,0,.72)'; g.beginPath(); g.roundRect(-w / 2 - 28, -k * .85, w + 56, k * 1.7, 14); g.fill(); g.fillStyle = '#fff'; g.fillText(str, 0, 2); }
+  else if (s === 'Typewriter') { F(500, 82, 'JetBrains Mono'); const w = g.measureText(str).width, n = Math.floor(p * 16); g.globalAlpha = o; g.textAlign = 'left'; g.fillStyle = '#fff'; g.shadowColor = '#000'; g.shadowBlur = 18; g.fillText(str.slice(0, n) + (p % .8 < .45 ? '_' : ''), -w / 2, 0); }
+  else if (s === 'Glitch Title') { F(700, 130, 'JetBrains Mono'); const j = Math.sin(p * 31) > .55 || p < .4 ? 14 : 3; g.globalCompositeOperation = 'lighter'; for (const [c, d] of [['#ff0044', -j], ['#00ff9f', 0], ['#2266ff', j]]) { g.fillStyle = c; g.fillText(str, d, Math.sin(p * 90 + d) * j * .2); } g.globalCompositeOperation = 'source-over'; }
+  else if (s === 'Bounce Title') { const a = q - 1, b = 1 + 2.9 * a * a * a + 1.9 * a * a; g.scale(b, b); g.rotate((1 - q) * -.12); F(700, 180); g.lineWidth = 16; g.lineJoin = 'round'; g.strokeStyle = '#10151a'; g.strokeText(str, 0, 0); g.fillStyle = '#ffe14d'; g.fillText(str, 0, 0); }
+  else if (s === 'Tracking In') { g.letterSpacing = (4 + 46 * (1 - Math.min(1, p / 1.4)) ** 2) + 'px'; F(500, 104); g.fillStyle = '#fff'; g.shadowColor = 'rgba(0,0,0,.6)'; g.shadowBlur = 24; g.fillText(str, 0, 0); }
+  else { F(700, 150); g.translate(0, (1 - q) * 24); g.fillStyle = '#fff'; g.shadowColor = 'rgba(0,0,0,.55)'; g.shadowBlur = 30; g.fillText(str, 0, 0); }
+} };
+}
+
+export const loadVideo = (src) => { const v = document.createElement('video'); v.muted = true; v.playsInline = true; v.setAttribute('playsinline', ''); v.preload = 'auto'; v.src = src; return v; };

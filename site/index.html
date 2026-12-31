@@ -11,126 +11,13 @@
 <meta property="og:type" content="website" />
 <meta property="og:url" content="https://editor.fozmu.com/" />
 <meta property="og:title" content="F.S. Editor: video editor for Windows" />
-<meta property="og:description" content="Scroll through one shot being cut, graded, animated and exported. Then download the editor." />
-<meta property="og:image" content="https://editor.fozmu.com/img/share-1.jpg" />
+<meta property="og:description" content="Scroll through a shot being edited, cut one yourself in the browser, then download the editor. Currently free." />
+<meta property="og:image" content="https://editor.fozmu.com/img/share-2.jpg" />
 <meta name="twitter:card" content="summary_large_image" />
 <link rel="preload" href="/fonts/space-grotesk-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
 <link rel="preload" href="/fonts/jetbrains-mono-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
 <link rel="modulepreload" href="/vendor/three-0.160.0.min.js" />
-<style>
-@font-face{font-family:"Space Grotesk";src:url(/fonts/space-grotesk-latin-wght-normal.woff2) format("woff2");font-weight:300 700;font-display:swap}
-@font-face{font-family:"JetBrains Mono";src:url(/fonts/jetbrains-mono-latin-wght-normal.woff2) format("woff2");font-weight:100 800;font-display:swap}
-:root{--bg:#07090b;--fg:#f2f5f3;--muted:#a3aea8;--accent:#2aff98;--accent-dk:#13d47c;--panel:rgba(14,18,21,.94);--line:#28323a;--red:#ff4d5e;--strip:58px;--pad:clamp(18px,5vw,80px)}
-*{box-sizing:border-box;margin:0}
-html{background:var(--bg);color-scheme:dark}
-body{background:var(--bg);color:var(--fg);font:400 17px/1.55 "Space Grotesk",system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
-a{color:inherit}
-:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
-::selection{background:var(--accent);color:#04140c}
-#gl{position:fixed;left:0;top:0;width:100vw;height:100vh;height:100lvh;z-index:0;display:block;opacity:0;transition:opacity .9s}
-.ready #gl{opacity:1}
-.mono{font-family:"JetBrains Mono",ui-monospace,monospace}
-.skip{position:fixed;left:12px;top:-60px;z-index:30;background:var(--accent);color:#04140c;padding:10px 16px;border-radius:8px;font-weight:600}
-.skip:focus{top:12px}
-
-header{position:fixed;inset:0 0 auto;z-index:10;display:flex;justify-content:space-between;align-items:center;padding:16px var(--pad);pointer-events:none}
-header>*{pointer-events:auto}
-.brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:18px;text-decoration:none}
-.brand img{width:30px;height:auto}
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;background:var(--accent);color:#04140c;font:700 18px/1.1 "Space Grotesk",system-ui,sans-serif;text-decoration:none;border:0;border-radius:12px;padding:17px 26px;cursor:pointer;transition:background .15s,transform .15s}
-.btn:hover{background:#7affbf}.btn:active{transform:translateY(1px)}
-header .btn{font-size:15px;padding:11px 18px;border-radius:10px;opacity:0;visibility:hidden;transition:opacity .25s,visibility .25s,background .15s}
-.scrolled header .btn{opacity:1;visibility:visible}
-
-main{position:relative;z-index:1;overflow-x:clip}
-section{position:relative;height:var(--len,300svh)}
-.pin{position:sticky;top:0;height:100svh;display:flex;align-items:center;padding:80px var(--pad) calc(var(--strip) + 26px)}
-.r .pin{justify-content:flex-end}
-.card{width:min(410px,100%);background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:28px 28px 26px}
-.card h2{font-size:clamp(28px,2.7vw,40px);line-height:1.08;letter-spacing:-.025em;font-weight:700;text-wrap:balance;margin-bottom:12px}
-.card p{color:var(--muted);text-wrap:pretty}
-.card p+p{margin-top:10px}
-kbd{font:600 13px/1 "JetBrains Mono",monospace;color:var(--fg);background:#20282e;border:1px solid #36424b;border-bottom-width:2px;border-radius:6px;padding:3px 7px;white-space:nowrap}
-
-.hero .pin{align-items:center}
-.hero .in{max-width:560px;position:relative}
-.hero .in::before{content:"";position:absolute;inset:-30% -30% -30% -40%;background:radial-gradient(closest-side,rgba(7,9,11,.82),rgba(7,9,11,0));z-index:-1}
-h1{font-size:clamp(50px,6.7vw,104px);line-height:.94;letter-spacing:-.045em;font-weight:700;margin-bottom:22px}
-.lead{font-size:clamp(18px,1.5vw,22px);line-height:1.45;color:#d5ddd8;max-width:27ch;margin-bottom:28px}
-.meta{font-size:13px;color:var(--muted);margin-top:14px;min-height:20px}
-
-.steps{list-style:none;padding:0;margin-top:20px;display:grid;gap:2px}
-.steps li{padding:9px 12px;border-radius:8px;color:#87938c;transition:color .2s,background .2s}
-.steps li.on{color:var(--fg);background:#1b2328}
-.looks{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:20px}
-.looks button{display:flex;align-items:center;gap:10px;font:500 15px/1.2 "Space Grotesk",sans-serif;color:var(--fg);background:#161c20;border:1px solid var(--line);border-radius:9px;padding:8px;text-align:left;cursor:pointer;min-height:44px}
-.looks i{width:26px;height:26px;border-radius:6px;flex:none}
-.looks button:hover{border-color:#50606b}.looks button.on{border-color:var(--accent);background:#12261d}
-.props{margin-top:20px;border-top:1px solid var(--line)}
-.props div{display:flex;justify-content:space-between;align-items:center;padding:9px 0;border-bottom:1px solid var(--line);font-size:15px;color:var(--muted)}
-.props b{font:500 14px "JetBrains Mono",monospace;color:var(--accent);font-variant-numeric:tabular-nums}
-.price{display:flex;justify-content:space-between;align-items:baseline;margin:20px 0;padding-top:14px;border-top:1px solid var(--line);color:var(--muted)}
-.price b{font-size:clamp(56px,5.4vw,84px);line-height:1;font-weight:700;letter-spacing:-.04em;color:var(--accent);white-space:nowrap}
-.bar{height:8px;border-radius:4px;background:#20282e;overflow:hidden;margin:20px 0 8px}
-.bar i{display:block;height:100%;width:100%;background:var(--accent);transform-origin:0 50%;transform:scaleX(0)}
-.exp{display:flex;justify-content:space-between;font-size:14px;color:var(--muted);margin-bottom:20px;font-variant-numeric:tabular-nums}
-#get .btn,#cost .btn{width:100%}
-.pc{display:none;margin-top:12px;font-size:15px}
-.linkbtn{background:none;border:0;padding:8px 0;color:var(--accent);font:600 15px "Space Grotesk",sans-serif;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
-.nowin .pc{display:block}
-
-/* The page's own timeline: every section is a clip, the playhead is the scroll position. */
-#strip{position:fixed;inset:auto 0 0;z-index:9;height:var(--strip);background:#0d1114;border-top:1px solid var(--line);display:flex;align-items:stretch;padding-bottom:env(safe-area-inset-bottom);box-sizing:content-box}
-#tc{flex:none;width:142px;display:flex;align-items:center;justify-content:center;color:var(--accent);font-size:14px;border-right:1px solid var(--line);font-variant-numeric:tabular-nums}
-#lane{position:relative;flex:1;display:flex;gap:3px;padding:9px 0}
-#lane a{position:relative;min-width:0;border-radius:6px;background:#143a2a;border:1px solid #1f5a41;color:#c9f5de;text-decoration:none;font-size:13px;font-weight:500;display:flex;align-items:center;padding:0 10px;overflow:hidden;white-space:nowrap;transition:background .2s}
-#lane a:hover{background:#1c5039}
-#lane a.on{background:#13d47c;border-color:#2aff98;color:#04140c}
-#head{position:absolute;top:0;bottom:0;left:0;width:2px;margin-left:-1px;background:var(--red);pointer-events:none;will-change:transform}
-#head::before{content:"";position:absolute;top:0;left:-5px;border:6px solid transparent;border-top:8px solid var(--red);border-bottom:0}
-
-footer{position:relative;z-index:1;background:#0d1114;border-top:1px solid var(--line);padding:30px var(--pad) calc(var(--strip) + 30px + env(safe-area-inset-bottom));display:flex;flex-wrap:wrap;gap:14px 28px;align-items:center;justify-content:space-between;color:var(--muted);font-size:15px}
-footer a{text-underline-offset:3px}
-footer nav{display:flex;gap:22px;flex-wrap:wrap}
-.made{display:inline-flex;align-items:baseline;gap:6px;text-decoration:none;white-space:nowrap}
-.made b{color:var(--fg);font-weight:700;display:inline-flex;align-items:baseline}
-.made img{height:.74em;width:auto;margin-right:1px}
-
-#boot{position:fixed;inset:0;z-index:20;background:var(--bg);display:flex;flex-direction:column;justify-content:flex-end;padding:var(--pad);transition:opacity .6s,visibility .6s}
-#boot.gone{opacity:0;visibility:hidden}
-#boot .pct{font-size:clamp(84px,17vw,230px);line-height:.85;font-weight:700;letter-spacing:-.06em;font-variant-numeric:tabular-nums}
-#boot .row{display:flex;justify-content:space-between;gap:20px;color:var(--muted);font-size:15px;margin-top:22px}
-#boot .track{height:3px;background:#1b2328;margin-top:26px}
-#bootBar{display:block;height:100%;background:var(--accent);transform-origin:0 50%;transform:scaleX(0)}
-
-@media (max-width:900px){
-  :root{--strip:38px}
-  body{font-size:16px}
-  .pin,.r .pin{align-items:flex-end;justify-content:center;padding:70px 14px calc(var(--strip) + env(safe-area-inset-bottom) + 14px)}
-  .card{width:100%;max-width:520px;padding:18px 18px 16px;border-radius:14px}
-  .card h2{font-size:26px;margin-bottom:8px}
-  .card p{font-size:15.5px;line-height:1.45}
-  .hero .pin{align-items:flex-end}
-  .hero .in{width:100%;max-width:520px;text-align:left;padding:0 6px 10px}
-  .hero .in::before{inset:-14% -10% -20%;background:linear-gradient(rgba(7,9,11,0),rgba(7,9,11,.85) 30%)}
-  h1{font-size:clamp(50px,15.5vw,76px);margin-bottom:12px}
-  .lead{margin-bottom:18px}
-  .hero .btn{width:100%}
-  .steps{margin-top:12px}.steps li{padding:6px 10px;font-size:15px}
-  .looks{margin-top:14px;gap:6px}
-  .props{margin-top:12px}.props div{padding:6px 0}
-  #tc{width:104px;font-size:11.5px}
-  #lane{padding:8px 0}
-  #lane a{padding:0;font-size:0;border-radius:4px}
-  header{padding:12px 16px}
-}
-@media (max-height:700px) and (max-width:900px){.card p.opt{display:none}}
-
-/* No WebGL: a plain readable page. */
-.flat #gl{display:none}
-.flat section{height:auto}.flat .pin{position:static;height:auto;padding-top:60px;padding-bottom:60px}
-.flat .hero .pin{min-height:80svh}
-</style>
+<link rel="stylesheet" href="/page.css" />
 </head>
 <body>
 <a class="skip" href="#get">Skip to download</a>
@@ -217,6 +104,56 @@ footer nav{display:flex;gap:22px;flex-wrap:wrap}
     <p>Virtual cameras reframe a single shot as wide, medium, close-up or dutch. They can switch every few seconds, at your markers or on the beat.</p>
   </div></div></section>
 
+  <section id="play" class="solid" data-name="Try it">
+    <div class="wrap">
+      <div class="flat-head"><h2>Now you edit it</h2><p>A small version of the editor with test clips, right here in your browser. Six steps, and you leave with a finished video.</p></div>
+      <div class="ed" id="pbEd">
+        <div class="pb-tabs" id="pbTabs" role="tablist" aria-label="Editing steps"></div>
+        <div class="pb-view"><canvas id="pbView" aria-label="Video preview"></canvas><span id="pbTc" class="mono">00:00:00</span><p class="pb-load" id="pbLoad">Loading the test clips</p><p class="pb-load" id="pbMsg" hidden></p></div>
+        <div class="pb-panel" id="pbPanel" role="tabpanel"></div>
+        <div class="pb-bar">
+          <button id="pbPlay" class="pb-play" type="button" aria-label="Play"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="a" d="M7 4l13 8-13 8z"/><path class="b" d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg></button>
+          <button id="pbSplit" type="button">Split</button><button id="pbRange" type="button" aria-pressed="false">Select range</button><button id="pbDel" type="button">Delete</button><button id="pbUndo" type="button">Undo</button>
+          <span id="pbSay" role="status"></span>
+        </div>
+        <div class="pb-tl" id="pbTimeline"><div class="pb-in"><div id="pbRuler" class="mono"></div><div id="pbTitles"></div><div id="pbLane"></div><div id="pbSel" hidden></div><div id="pbHead"></div></div></div>
+      </div>
+      <p class="pb-foot"><b id="pbCount">0 of 6 done</b><span>The real editor has the same timeline, with as many tracks as you want.</span></p>
+    </div>
+  </section>
+
+  <section id="film" class="solid" data-name="Footage" style="--len:1150svh"><div class="pin">
+    <div class="fl-wall" id="flWall" aria-hidden="true"></div>
+    <div class="fl-box" id="flBox"><canvas id="flView" aria-hidden="true"></canvas><div class="fl-strip"></div><div class="fl-strip"></div><div class="fl-strip"></div></div>
+    <div class="fl-cap top"><h2>Same tools, real footage</h2></div>
+    <div class="fl-cap"><h3>Every shot here comes from one film</h3><p>Shot in Cappadocia. Keep scrolling and it gets cut together.</p></div>
+    <div class="fl-cap"><h3>Whip Pan</h3><p>One of 48 transitions, each with a hover preview.</p></div>
+    <div class="fl-cap"><h3>Iris Round</h3><p>From plain fades to glitches and light leaks.</p></div>
+    <div class="fl-cap"><h3>Clock Wipe</h3><p>They work on titles too.</p></div>
+    <div class="fl-cap"><h3>Zoom Blur</h3><p>And you just saw four of them.</p></div>
+    <div class="fl-cap"><h3>Three shots at once</h3><p>Put each on its own track, then crop and place it.</p></div>
+    <div class="fl-cap"><h3>You are the playhead</h3><p>Scroll slowly, fast or backwards. Clips run from 5% to 1600% speed.</p><b class="mono" id="flSpeed" aria-hidden="true">5%</b></div>
+    <div class="fl-cap mid"><h3>All of it stays on your PC</h3><p>Nothing gets uploaded, and there is no account.</p></div>
+    <p class="fl-credit">Footage: <a href="https://commons.wikimedia.org/wiki/File:Cappadocia_4K_-_TURKEY.webm">Cappadocia 4K</a> by yasin ilcebay, <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a>, cut into shots</p>
+  </div></section>
+
+  <section id="tour" class="solid" data-name="Features">
+    <div class="wrap">
+      <div class="flat-head"><h2>Play with the good parts</h2><p>Eight things the editor does. Every one of these reacts to you.</p></div>
+      <div class="tr-nav"><div class="pb-tabs" id="trTabs" role="tablist" aria-label="Features"></div><button id="trPrev" type="button" aria-label="Previous">&#8592;</button><button id="trNext" type="button" aria-label="Next">&#8594;</button></div>
+    </div>
+    <div class="tr-track" id="trTrack">
+      <article class="tr-card" data-tab="Looks"><div class="tr-stage"><img src="/media/clouds-1.webp" alt="" loading="lazy" decoding="async" /></div><div class="tr-ctl"><h3>Change the mood in one click</h3><p>57 looks in six categories. Drag the line to compare, and fine-tune everything afterwards.</p></div></article>
+      <article class="tr-card" data-tab="Green screen"><div class="tr-stage"><img src="/media/green-1.webp" alt="" loading="lazy" decoding="async" /></div><div class="tr-ctl"><h3>Put it somewhere else</h3><p>Pick the key colour with an eyedropper. The spill on the edges gets cleaned up for you.</p></div></article>
+      <article class="tr-card" data-tab="Transitions"><div class="tr-stage"><img src="/media/bazaar-1.webp" alt="" loading="lazy" decoding="async" /></div><div class="tr-ctl"><h3>Get from A to B</h3><p>Pick one and watch it go from one clip to the next.</p></div></article>
+      <article class="tr-card" data-tab="Titles"><div class="tr-stage"><img src="/media/town-1.webp" alt="" loading="lazy" decoding="async" /></div><div class="tr-ctl"><h3>Say something</h3><p>26 title presets with any font, stroke, shadow and animation. Type your own line.</p></div></article>
+      <article class="tr-card" data-tab="Speed"><div class="tr-stage"><img src="/media/potter-1.webp" alt="" loading="lazy" decoding="async" /></div><div class="tr-ctl"><h3>Slow it down, or don&#39;t</h3><p>From 5% to 1600%, for each clip on its own.</p></div></article>
+      <article class="tr-card" data-tab="Overlays"><div class="tr-stage"><img src="/media/town-1.webp" alt="" loading="lazy" decoding="async" /></div><div class="tr-ctl"><h3>A video on top of a video</h3><p>Drag it anywhere. Masks, borders and corner radius are built in.</p></div></article>
+      <article class="tr-card" data-tab="Beat cameras"><div class="tr-stage"><img src="/media/camel-1.webp" alt="" loading="lazy" decoding="async" /></div><div class="tr-ctl"><h3>One shot, cut on the beat</h3><p>Virtual cameras reframe a single clip and switch with the music. This is one camera and one take.</p></div></article>
+      <article class="tr-card" data-tab="Formats"><div class="tr-stage"><img src="/media/dawn-1.webp" alt="" loading="lazy" decoding="async" /></div><div class="tr-ctl"><h3>One edit, every screen</h3><p>Switch the shape of your video for phones, squares or cinema, then export it.</p></div></article>
+    </div>
+  </section>
+
   <section id="app" class="r" data-name="The app" style="--len:380svh"><div class="pin"><div class="card">
     <h2>This is the real thing</h2>
     <p>The viewer gets most of the screen, with your media and clip settings stacked beside it.</p>
@@ -238,13 +175,18 @@ footer nav{display:flex;gap:22px;flex-wrap:wrap}
     <a class="btn js-dl" href="https://github.com/Fozmu/fs-editor-releases/releases/latest">Download for Windows</a>
     <p class="meta mono js-meta">Windows 10/11, 64-bit</p>
     <div class="pc">F.S. Editor runs on Windows PCs. <button class="linkbtn" id="copy" type="button">Copy the link for later</button></div>
+  </div>
+  <div class="foot"><a class="made" href="https://fozmu.studio">Made by <b><img src="/logo.svg" alt="F" />ozmu Studios</b></a><nav aria-label="Links"><a class="js-notes" href="https://github.com/Fozmu/fs-editor-releases/releases/latest">Release notes</a><a href="https://github.com/Fozmu/fs-editor-releases/releases">All versions</a></nav></div>
+  </div></section>
+
+  <!-- The page has no end: this repeats the intro picture, and once it fills the screen the scroll position wraps to the top. -->
+  <section class="hero" id="again" style="--len:190svh" aria-hidden="true" inert><div class="pin"><div class="in">
+    <div class="h1">F.S. Editor</div>
+    <p class="lead">A fast video editor for Windows. Currently free, and your footage never leaves your PC.</p>
+    <span class="btn"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M6 11l6 6 6-6M4 21h16"/></svg>Download for Windows</span>
+    <p class="meta mono js-meta">Windows 10/11, 64-bit</p>
   </div></div></section>
 </main>
-
-<footer>
-  <a class="made" href="https://fozmu.studio">Made by <b><img src="/logo.svg" alt="F" />ozmu Studios</b></a>
-  <nav aria-label="Links"><a class="js-notes" href="https://github.com/Fozmu/fs-editor-releases/releases/latest">Release notes</a><a href="https://github.com/Fozmu/fs-editor-releases/releases">All versions</a></nav>
-</footer>
 
 <nav id="strip" aria-label="Page timeline"><div id="tc" class="mono" aria-hidden="true">00:00:00:00</div><div id="lane"><span id="head"></span></div></nav>
 
@@ -269,5 +211,7 @@ footer nav{display:flex;gap:22px;flex-wrap:wrap}
 })();
 </script>
 <script type="module" src="/world.js"></script>
+<script type="module" src="/play.js"></script>
+<script type="module" src="/tour.js"></script>
 </body>
 </html>
