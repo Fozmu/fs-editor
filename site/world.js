@@ -320,7 +320,8 @@ function frame(now) {
   if (!cutting) renderer.render(scene, camera);
   else {
     // Draw the shot three times, each time clipped to one piece. Moving the camera instead of the land keeps clip planes and shadows valid. Always two planes, so the shaders stay the same; all trees join the pass that refreshes the shadows.
-    const fresh = renderer.shadowMap.needsUpdate; ms = post.target.samples; renderer.shadowMap.needsUpdate = false; post.target.samples = 0; world.visible = false; renderer.render(scene, camera);     // samples = 0 skips smoothing the edges until the last pass, once is enough world.visible = true; renderer.shadowMap.needsUpdate = fresh;
+    // samples = 0 puts off smoothing the edges to the last pass; once per frame is enough.
+    const fresh = renderer.shadowMap.needsUpdate, ms = post.target.samples; renderer.shadowMap.needsUpdate = false; post.target.samples = 0; world.visible = false; renderer.render(scene, camera); world.visible = true; renderer.shadowMap.needsUpdate = fresh;
     const others = [sky, stars, floor, sel, expG, conf, appG, ...blades, ...SC.map((c) => c.g)], v = others.map((o) => o.visible); others.forEach((o) => { o.visible = false; });
     [[planes.l, planes.l], [planes.m1, planes.m2], [planes.r, planes.r]].forEach((pl2, n) => { renderer.clippingPlanes = pl2; slices.forEach((g, q) => { g.visible = q === n || (fresh && n === 0); }); land.part(n); post.target.samples = n === 2 || (fresh && n === 0) ? ms : 0; camera.position.sub(off[n]); renderer.render(scene, camera); camera.position.add(off[n]); });
     land.part(-1); renderer.clippingPlanes = []; slices.forEach((g) => { g.visible = true; }); others.forEach((o, n) => { o.visible = v[n]; });
