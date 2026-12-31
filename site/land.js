@@ -169,7 +169,7 @@ export function buildLand({ mobile, scene, renderer }) {
         #include <clipping_planes_fragment>
         float dep = -texture2D(hT, vec2(vP.x / 32. + .5, vP.z / 18. + .5)).r; if (dep < -.01) discard;
         vec2 e = vec2(.05, 0.); float h = hs(vP.xz); vec3 n = normalize(vec3(h - hs(vP.xz + e.xy), 1.15, h - hs(vP.xz + e.yx)));
-        vec3 v = normalize(cameraPosition - vW); float fr = .03 + .97 * pow(1. - max(dot(n, v), 0.), 4.);
+        vec3 v = normalize(cameraPosition - vW); float fr = .03 + .97 * pow(1. - clamp(dot(n, v), 0., 1.), 4.);
         vec3 r = reflect(-v, n); r.y = abs(r.y); vec3 sky = textureCube(cube, r).rgb * (amb * 2.2 + sunC * .3);
         vec3 body = mix(vec3(.06, .34, .30), vec3(.006, .075, .115), 1. - exp(-dep * 3.2)) * (amb * 1.4 + sunC * max(sunD.y, 0.) * .8);
         vec3 c = mix(body, sky, clamp(fr * 1.25, 0., 1.)); vec3 hv = normalize(sunD + v); c += sunC * (pow(max(dot(n, hv), 0.), 260.) * 9. + pow(max(dot(n, hv), 0.), 40.) * .12);
@@ -248,7 +248,7 @@ export function buildLand({ mobile, scene, renderer }) {
     lh.position.set(x, Math.max(.2, height(x, z)) - .02, z); gTown.add(lh); beam.position.y = 2.68; lh.add(beam); shadeAt(x, z, .8, .7); }
   const beamM = new THREE.ShaderMaterial({ uniforms: { k: { value: .1 } }, transparent: true, clipping: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
     vertexShader: `${CLIPV}\nvarying float x, f; void main(){ x = position.x / 8.; vec4 mvPosition = modelViewMatrix * vec4(position, 1.); vec3 n = normalize(normalMatrix * normal); f = pow(abs(dot(n, normalize(mvPosition.xyz))), 1.6); gl_Position = projectionMatrix * mvPosition; \n#include <clipping_planes_vertex>\n }`,
-    fragmentShader: `${CLIPF}\nuniform float k; varying float x, f; void main(){ \n#include <clipping_planes_fragment>\n gl_FragColor = vec4(vec3(1., .82, .5) * k * f * pow(1. - x, 1.7), 1.); }` });
+    fragmentShader: `${CLIPF}\nuniform float k; varying float x, f; void main(){ \n#include <clipping_planes_fragment>\n gl_FragColor = vec4(vec3(1., .82, .5) * k * f * pow(max(0., 1. - x), 1.7), 1.); }` });
   for (const s of [0, Math.PI]) { const b = new THREE.Mesh(new THREE.CylinderGeometry(.75, .05, 8, 24, 1, true).rotateZ(-Math.PI / 2).translate(4, 0, 0), beamM); b.rotation.y = s; b.renderOrder = 3; beam.add(b); }
   // sailing boats and a jetty
   const boats = [0, 1].map((i) => { const b = new THREE.Group(), k = i ? .75 : 1; add(b, new THREE.SphereGeometry(.2, 14, 8, 0, 7, Math.PI / 2, Math.PI / 2).scale(1.75, .6, .62), pbr(i ? 0x2a4c63 : 0x7a4526, { side: THREE.DoubleSide, roughness: .45 }), 0, .1, 0); add(b, box(.6, .015, .2), pbr(0xa98258), 0, .09, 0); add(b, new THREE.CylinderGeometry(.009, .012, .95, 6), wood, .03, .55, 0);
@@ -268,9 +268,20 @@ export function buildLand({ mobile, scene, renderer }) {
   }
 
   /* ---------- instanced foliage, split by cut region so a slice only draws its own trees ---------- */
+  // Shares equal corners between triangles, which saves the GPU two thirds of the tree vertices. near = triangles that are enough for the shadow.
+  function weld(g, near) {
+    const p = g.attributes.position, n = g.attributes.normal, c = g.attributes.color, map = new Map(), P2 = [], N2 = [], C2 = [], ix = [];
+    for (let i = 0; i < p.count; i++) {
+      const k = `${Math.round(p.getX(i) * 4e3)},${Math.round(p.getY(i) * 4e3)},${Math.round(p.getZ(i) * 4e3)},${Math.round(c.getX(i) * 200)}`; let j = map.get(k);
+      if (j === undefined) { j = P2.length / 3; map.set(k, j); P2.push(p.getX(i), p.getY(i), p.getZ(i)); N2.push(0, 0, 0); C2.push(c.getX(i), c.getY(i), c.getZ(i)); }
+      N2[j * 3] += n.getX(i); N2[j * 3 + 1] += n.getY(i); N2[j * 3 + 2] += n.getZ(i); ix.push(j);
+    }
+    for (let i = 0; i < N2.length; i += 3) { const l = Math.hypot(N2[i], N2[i + 1], N2[i + 2]) || 1; N2[i] /= l; N2[i + 1] /= l; N2[i + 2] /= l; }
+    const o = new THREE.BufferGeometry(); o.setAttribute('position', new THREE.Float32BufferAttribute(P2, 3)); o.setAttribute('normal', new THREE.Float32BufferAttribute(N2, 3)); o.setAttribute('color', new THREE.Float32BufferAttribute(C2, 3)); o.setIndex(ix); o.userData.near = near * 3; return o;
+  }
   function conifer() {
     const pos = [], col = [], tiers = 7, seg = 9;
-    for (let t = 0; t < tiers; t++) {
+    for (const t of [0, 2, 4, 6, 1, 3, 5]) {           // every second tier first: those cast the shadow
       const y0 = .13 + t * .125, r = .23 * Math.pow(1 - t / tiers, .85) + .02, top = y0 + .24 - t * .006, off = t * 1.3;
       for (let s = 0; s < seg; s++) {
         const a = (s + off) / seg * 6.283, b = (s + 1 + off) / seg * 6.283, m = (a + b) / 2, ra = r * (.62 + .1 * noise(s * 3, t * 5)), rm = r * (.95 + .32 * noise(s * 7 + 2, t * 3)), dr = .05 + .03 * noise(s, t * 9);
@@ -279,21 +290,23 @@ export function buildLand({ mobile, scene, renderer }) {
       }
     }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.computeVertexNormals();
-    const p = g.attributes.position, n = g.attributes.normal; for (let i = 0; i < p.count; i++) { const v = V(p.getX(i), .09, p.getZ(i)).normalize().multiplyScalar(.75).add(V(n.getX(i), Math.abs(n.getY(i)), n.getZ(i)).multiplyScalar(.45)).normalize(); n.setXYZ(i, v.x, v.y, v.z); } return g;    // rounded normals make the crown read as a soft volume
+    const p = g.attributes.position, n = g.attributes.normal; for (let i = 0; i < p.count; i++) { const v = V(p.getX(i), .09, p.getZ(i)).normalize().multiplyScalar(.75).add(V(n.getX(i), Math.abs(n.getY(i)), n.getZ(i)).multiplyScalar(.45)).normalize(); n.setXYZ(i, v.x, v.y, v.z); } return weld(g, 4 * seg * 2);    // rounded normals make the crown read as a soft volume
   }
   function broadleaf(detailN) {
-    const out = { p: [], n: [], c: [] };
-    for (const [x, y, z, r] of [[0, .36, 0, .2], [.11, .28, .06, .14], [-.1, .29, .05, .15], [.01, .27, -.11, .14], [.03, .48, .02, .13]]) {
+    const out = { p: [], n: [], c: [] }, blobs = [[0, .36, 0, .2], [.11, .28, .06, .14], [-.1, .29, .05, .15], [.01, .27, -.11, .14], [.03, .48, .02, .13]]; let near = 0;
+    for (const part of [0, 1]) for (const [x, y, z, r] of blobs) {
+     if (!part) {
       const g = new THREE.IcosahedronGeometry(1, Math.min(detailN, 1)), q = g.attributes.position;       // dark inner volume
       for (let i = 0; i < q.count; i++) { const v = V(q.getX(i), q.getY(i), q.getZ(i)).normalize(), k = r * (.72 + .3 * noise(v.x * 3.1 + x * 40 + 9, v.y * 3.1 + v.z * 4.3 + 9)); out.p.push(x + v.x * k, y + v.y * k, z + v.z * k); const m = V(x * 2 + v.x * .8, .12 + v.y * .9, z * 2 + v.z * .8).normalize(); out.n.push(m.x, m.y, m.z); const c = clamp01(.12 + (y + v.y * k) * .8); out.c.push(c, c, c); }
-      const leaves = Math.round((detailN ? 1900 : 620) * r * r / .04 * .16 + 14);                          // loose leaf clumps give a ragged, light-catching outline
+      near = out.p.length / 9; continue; }
+      const leaves = Math.round((detailN ? 1400 : 440) * r * r / .04 * .16 + 14);                          // loose leaf clumps give a ragged, light-catching outline
       for (let i = 0; i < leaves; i++) {
-        const u = 1 - 2 * (i + .5) / leaves, th = i * 2.39996 + x * 9, w = Math.sqrt(1 - u * u), v = V(Math.cos(th) * w, u, Math.sin(th) * w), k = r * (.84 + .42 * noise(v.x * 3.1 + x * 40 + 9, v.y * 3.1 + v.z * 4.3 + 9) + rnd() * .12), sz = (detailN ? .032 : .06) * (.7 + rnd() * .8);
+        const u = 1 - 2 * (i + .5) / leaves, th = i * 2.39996 + x * 9, w = Math.sqrt(1 - u * u), v = V(Math.cos(th) * w, u, Math.sin(th) * w), k = r * (.84 + .42 * noise(v.x * 3.1 + x * 40 + 9, v.y * 3.1 + v.z * 4.3 + 9) + rnd() * .12), sz = (detailN ? .037 : .07) * (.7 + rnd() * .8);
         const c0 = V(x + v.x * k, y + v.y * k, z + v.z * k), e1 = V(rnd() - .5, rnd() - .5, rnd() - .5).cross(v).normalize().addScaledVector(v, rnd() * .7 - .1), e2 = e1.clone().cross(v).normalize().addScaledVector(v, rnd() * .6 - .2), m = V(x * 2 + v.x * .8 + rnd() * .5 - .25, .12 + v.y * .9 + rnd() * .3, z * 2 + v.z * .8 + rnd() * .5 - .25).normalize(), c = clamp01(.28 + c0.y * 1.15) * (.65 + rnd() * .6);
         for (const [p, q2] of [[-1, -.6], [1, -.5], [.1, 1.1]]) { out.p.push(c0.x + (e1.x * p + e2.x * q2) * sz, c0.y + (e1.y * p + e2.y * q2) * sz, c0.z + (e1.z * p + e2.z * q2) * sz); out.n.push(m.x, m.y, m.z); out.c.push(c, c, c); }
       }
     }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(out.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(out.n, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(out.c, 3)); return g;
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(out.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(out.n, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(out.c, 3)); return weld(g, near + 90);
   }
   const leafM = detail(pbr(0xffffff, { vertexColors: true, side: THREE.DoubleSide, roughness: .92 }), { color: 'c *= .62 + .85 * N(vec2(p.x + p.y * .7, p.z + p.y) * 1.35).g;' });
   { const b = leafM.onBeforeCompile; leafM.onBeforeCompile = (s) => { b(s); s.vertexShader = s.vertexShader.replace('#include <project_vertex>', `
@@ -304,8 +317,9 @@ export function buildLand({ mobile, scene, renderer }) {
   const slices = [new THREE.Group(), new THREE.Group(), new THREE.Group()]; gTown.add(...slices);
   const regionOf = (x) => (x < CUT[0] ? 0 : x < CUT[1] ? 1 : 2);
   function scatter(geo, list, m, shadow) {
-    const o = new THREE.Object3D(), c = new THREE.Color();
-    for (let r = 0; r < 3; r++) { const l = list.filter((t) => regionOf(t.x) === r); if (!l.length) continue; const im = new THREE.InstancedMesh(geo, m, l.length); l.forEach((t, i) => { o.position.set(t.x, t.y, t.z); o.rotation.set(t.tx || 0, t.r, t.tz || 0); o.scale.set(t.s, t.s * (t.h || 1), t.s); o.updateMatrix(); im.setMatrixAt(i, o.matrix); im.setColorAt(i, c.setRGB(...t.c)); }); im.castShadow = shadow; im.receiveShadow = true; im.frustumCulled = false; slices[r].add(im); }
+    const o = new THREE.Object3D(), c = new THREE.Color(); list.sort((a, b) => b.z - a.z);      // front first, so hidden trees are skipped early
+    for (let r = 0; r < 3; r++) { const l = list.filter((t) => regionOf(t.x) === r); if (!l.length) continue; const im = new THREE.InstancedMesh(geo, m, l.length); l.forEach((t, i) => { o.position.set(t.x, t.y, t.z); o.rotation.set(t.tx || 0, t.r, t.tz || 0); o.scale.set(t.s, t.s * (t.h || 1), t.s); o.updateMatrix(); im.setMatrixAt(i, o.matrix); im.setColorAt(i, c.setRGB(...t.c)); }); im.castShadow = shadow; im.receiveShadow = true; im.renderOrder = -1;
+      if (geo.userData.near) { im.onBeforeShadow = () => geo.setDrawRange(0, geo.userData.near); im.onAfterShadow = () => geo.setDrawRange(0, Infinity); } im.frustumCulled = false; slices[r].add(im); }
   }
   const pines = [], leafy = [], bushes = [], rocks = [], LIM = mobile ? [1100, 260, 350, 120] : [3000, 620, 1300, 420];
   for (let t = 0; t < 60000 && (pines.length < LIM[0] || leafy.length < LIM[1]); t++) {
