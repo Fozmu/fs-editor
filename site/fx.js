@@ -5,18 +5,28 @@ import { GRADE_SRC } from './looks.js';
 export const TRANS = ['None', 'Cross Dissolve', 'Dip to Black', 'Whip Pan Left', 'Zoom Blur', 'Iris Round', 'Clock Wipe', 'Glitch', 'Pixelate', 'Slide Up', 'Blinds', 'Light Leak', 'Swirl', 'Barn Doors', 'Diagonal Wipe', 'Squeeze', 'Diamond'];
 const VS = 'attribute vec2 p; varying vec2 u; void main(){ u = p * .5 + .5; gl_Position = vec4(p, 0., 1.); }';
 const FS = `precision highp float;
-uniform sampler2D tA, tB, tT, tG; uniform vec4 mA, mB; uniform vec2 aA, aB, aG, res; uniform vec4 gA[4], gB[4]; uniform int kind; uniform float k, time, over, wipe; uniform vec4 key; varying vec2 u;
+uniform sampler2D tA, tB, tT, tG; uniform vec4 mA, mB; uniform vec2 aA, aB, aG, res; uniform vec4 gA[4], gB[4]; uniform int kind; uniform float k, time, over, wipe; uniform vec4 key, eA, eB, pip, pip2, pkey, crop; uniform vec2 aP, aT; uniform int blend; varying vec2 u;     // e: blur, pixelate, glow, posterize
+float n1(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 int side; // which clip look() reads
 vec2 place(vec2 p, vec4 m, vec2 fit){ p -= .5; p.x *= res.x / res.y; float c = cos(m.w), s = sin(m.w); p = mat2(c, -s, s, c) * p; p.x *= res.y / res.x; p = (p - m.yz) / m.x; return p * fit + .5; }
 vec2 mir(vec2 p){ return 1. - abs(1. - mod(p, 2.)); }
 vec3 A(vec2 p){ return texture2D(tA, mir(place(p, mA, aA))).rgb; }
 vec3 B(vec2 p){ return texture2D(tB, mir(place(p, mB, aB))).rgb; }
-vec3 raw(vec2 p){ return side == 0 ? A(p) : B(p); }
-float n1(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+vec3 tap(vec2 p){ vec4 e = side == 0 ? eA : eB; if (e.y > 0.) { vec2 g = vec2(res.x / res.y, 1.) * mix(150., 9., sqrt(e.y)); p = (floor(p * g) + .5) / g; } return side == 0 ? A(p) : B(p); }
+vec3 raw(vec2 p){
+  vec4 e = side == 0 ? eA : eB; vec3 c = tap(p);
+  if (e.x + e.z > 0.) {                                         // blur and glow share one spiral of samples
+    vec3 s = vec3(0.), h = vec3(0.); float R = max(e.x * .075, e.z * .05), j = n1(p * 91.7) * 6.283;
+    for (int i = 0; i < 28; i++) { float f = (float(i) + .5) / 28., a = float(i) * 2.39996 + j; vec3 q = tap(p + vec2(cos(a) * res.y / res.x, sin(a)) * sqrt(f) * R); s += q; h += max(q - .42, 0.) * (1.15 - f); }
+    if (e.x > 0.) c = s / 28.; c += h / 28. * e.z * 5.;
+  }
+  if (e.w > 0.) { float n = mix(9., 2.5, e.w); c = floor(c * n + .5) / n; }
+  return c;
+}
 vec3 look(vec2 p){
   float e = k * k * (3. - 2. * k), s = side == 0 ? 0. : 1., o = side == 0 ? k : 1. - k;
-  if (kind == 3) { vec3 c = vec3(0.); float w = sin(k * 3.1416) * .22; float j = n1(p + time) - .5; for (int i = 0; i < 18; i++) { c += raw(vec2(p.x + (side == 0 ? e : e - 1.) * 1.6 + ((float(i) + j) / 17. - .5) * w, p.y)); } return c / 18.; }
-  if (kind == 4) { vec3 c = vec3(0.); float w = o * o * .6, j = n1(p + time); for (int i = 0; i < 16; i++) { float f = .6 + (float(i) + j) / 26., z = side == 0 ? 1. - w * f : 1. + w * f; c += raw((p - .5) * z + .5); } return c / 16.; }
+  if (kind == 3) { vec3 c = vec3(0.); float w = sin(k * 3.1416) * .22; float j = n1(p + time) - .5; for (int i = 0; i < 18; i++) { c += tap(vec2(p.x + (side == 0 ? e : e - 1.) * 1.6 + ((float(i) + j) / 17. - .5) * w, p.y)); } return c / 18.; }
+  if (kind == 4) { vec3 c = vec3(0.); float w = o * o * .6, j = n1(p + time); for (int i = 0; i < 16; i++) { float f = .6 + (float(i) + j) / 26., z = side == 0 ? 1. - w * f : 1. + w * f; c += tap((p - .5) * z + .5); } return c / 16.; }
   if (kind == 7) { float h = sin(k * 3.1416), b = floor(p.y * 14. + floor(time * 18.) * 3.); vec2 q = p + vec2((n1(vec2(b, floor(time * 22.))) - .5) * .22 * h * step(.45, n1(vec2(b, 4.))), 0.); return vec3(raw(q + vec2(.018 * h, 0.)).r, raw(q).g, raw(q - vec2(.018 * h, 0.)).b); }
   if (kind == 8) { float h = sin(k * 3.1416), s2 = mix(400., 14., sqrt(h)); vec2 g = vec2(s2 * res.x / res.y, s2); return raw((floor(p * g) + .5) / g); }
   if (kind == 9) return raw(vec2(p.x, p.y - e + s));
@@ -40,6 +50,22 @@ float mask(){
   if (kind == 16) return smoothstep(f, -f, abs(q.x) + abs(q.y) - e * 1.45);
   return step(.5, k);
 }
+float heart(vec2 p){ p.x = abs(p.x); if (p.y + p.x > 1.) return length(p - vec2(.25, .75)) - .35355; vec2 a = p - vec2(0., 1.), b = p - .5 * max(p.x + p.y, 0.); return sqrt(min(dot(a, a), dot(b, b))) * sign(p.x - p.y); }
+float star(vec2 p, float r){ vec2 k1 = vec2(.809017, -.587785), k2 = vec2(-k1.x, k1.y); p.x = abs(p.x); p -= 2. * max(dot(k1, p), 0.) * k1; p -= 2. * max(dot(k2, p), 0.) * k2; p.x = abs(p.x); p.y -= r; vec2 ba = .45 * vec2(-k1.y, k1.x) - vec2(0., 1.); float h = clamp(dot(p, ba) / dot(ba, ba), 0., r); return length(p - ba * h) * sign(p.y * ba.x - p.x * ba.y); }
+vec2 chroma(vec3 s){ return vec2(dot(s, vec3(-.169, -.331, .5)), dot(s, vec3(.5, -.419, -.081))); }
+vec4 over_(vec2 p){                                             // second track: a picture with a shape, border, key and tilt. pip = x, y, width, shape; pip2 = tilt, border, corner, shadow
+  vec2 q = p - pip.xy; q.x *= res.x / res.y; float cs = cos(pip2.x), sn = sin(pip2.x); q = mat2(cs, -sn, sn, cs) * q; float w = pip.z * .5 * res.x / res.y, f = 1.6 / res.y, d; vec2 h = vec2(w, pip.w < .5 || pip.w > 3.5 ? w * .5625 : w);
+  if (pip.w < .5) { float r = pip2.z * h.y; vec2 z = abs(q) - h + r; d = length(max(z, 0.)) + min(max(z.x, z.y), 0.) - r; }
+  else if (pip.w < 1.5) d = length(q) - w; else if (pip.w < 2.5) d = heart(q / (w * 1.66) + vec2(0., .56)) * w * 1.66; else if (pip.w < 3.5) d = star(q, w * 1.08); else d = max(abs(q.x) - h.x, abs(q.y) - h.y);
+  float sh = pip2.w > 0. && d > 0. ? pip2.w * .6 * smoothstep(.09, 0., d) : 0.; vec2 t = q / (2. * h) * aP + .5; vec3 s = texture2D(tG, clamp(t, 0., 1.)).rgb; float a = smoothstep(f, -f, d);
+  if (pkey.x > 0.) { a *= smoothstep(pkey.x, pkey.x + pkey.w + .001, distance(chroma(s), chroma(vec3(0., pkey.y, pkey.z)))); s.g = min(s.g, max(s.r, s.b)); }
+  if (pip2.y > 0.) s = mix(s, vec3(.165, 1., .596), smoothstep(-pip2.y - f, -pip2.y + f, d));
+  return vec4(s * a, max(a, sh));
+}
+vec3 mixin(vec3 c, vec3 s){
+  if (blend == 1) return c * s; if (blend == 2) return 1. - (1. - c) * (1. - s); if (blend == 3) return mix(2. * c * s, 1. - 2. * (1. - c) * (1. - s), step(.5, c));
+  if (blend == 4) return abs(c - s); if (blend == 5) return mix(c * (s + .5), sqrt(max(c, 0.)) * (.35 + s * .85), step(.5, s)); if (blend == 6) return min(vec3(1.), c / max(1. - s, .02)); if (blend == 7) return c + s - 2. * c * s; if (blend == 8) return max(c, s); return s;
+}
 void main(){
   float m = kind == 0 ? step(.5, k) : mask(); vec3 a = vec3(0.), b = vec3(0.);
   if (m < 1.) { side = 0; a = grade(gA[0], gA[1], gA[2], gA[3], u, res, time); if (u.x < wipe) a = A(u); }
@@ -51,7 +77,10 @@ void main(){
   }
   if (kind == 2) c *= smoothstep(0., .42, abs(k - .5) );
   if (kind == 11) c += vec3(1., .48, .16) * sin(k * 3.1416) * smoothstep(1.1, 0., distance(u, vec2(k * 1.6 - .3, .7))) * 1.3;
-  vec4 t = texture2D(tT, u); c = mix(c, t.rgb / max(t.a, .001), t.a * over);
+  if (blend > 0) c = mix(c, mixin(clamp(c, 0., 1.), texture2D(tG, mir((u - .5) * aG + .5)).rgb), pip2.y);
+  else if (pip.z > 0.) { vec4 o = over_(u); c = c * (1. - o.a) + o.rgb; }
+  vec4 t = texture2D(tT, (u - .5) * aT + .5); c = mix(c, t.rgb / max(t.a, .001), t.a * over);
+  if (crop.z > 0.) { vec2 q = abs(u - .5) - crop.xy; float px = 1.5 / res.y, e = max(q.x * res.x / res.y, q.y); c = mix(c, vec3(.022, .028, .032), smoothstep(-px, px, e) * crop.z); c = mix(c, vec3(.165, 1., .596), smoothstep(px * 2.5, px, abs(e)) * crop.z * crop.w); }
   gl_FragColor = vec4(c, 1.);
 }`;
 
@@ -63,14 +92,18 @@ export function createFx(canvas) {
   const U = {}, un = (n) => (U[n] ??= gl.getUniformLocation(pr, n));
   const tex = {}; ['tA', 'tB', 'tT', 'tG'].forEach((n, i) => { const t = tex[n] = gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t); for (const [a, b] of [[gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR]]) gl.texParameteri(gl.TEXTURE_2D, a, b); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([10, 13, 15, i === 2 ? 0 : 255])); gl.uniform1i(un(n), i); });
   gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
-  const size = {}, ok = (v) => v && (v.readyState === undefined || v.readyState >= 2) && (v.videoWidth || v.naturalWidth || v.width);
+  const Z = [0, 0, 0, 0], size = {}, ok = (v) => v && (v.readyState === undefined || v.readyState >= 2) && (v.videoWidth || v.naturalWidth || v.width);
   function put(n, src) { if (!ok(src)) return; gl.activeTexture(gl.TEXTURE0 + ['tA', 'tB', 'tT', 'tG'].indexOf(n)); if (n === 'tT') gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); try { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src); } catch { /* frame not ready */ } if (n === 'tT') gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); size[n] = (src.videoWidth || src.naturalWidth || src.width) / (src.videoHeight || src.naturalHeight || src.height); }
-  const fit = (n) => { const r = (size[n] || 1.7778) / (canvas.width / canvas.height); return r > 1 ? [1 / r, 1] : [1, r]; };      // fill the frame, crop the rest
+  const cover = (n, to) => { const r = (size[n] || 1.7778) / to; return r > 1 ? [1 / r, 1] : [1, r]; };      // fill the frame, crop the rest
   return {
+    clear(cut) { gl.clearColor(.016, .02, .024, 1); if (cut) { gl.enable(gl.SCISSOR_TEST); gl.scissor(Math.round(cut[0] * canvas.width), 0, Math.max(0, Math.round((cut[1] - cut[0]) * canvas.width)), canvas.height); } else gl.disable(gl.SCISSOR_TEST); gl.clear(gl.COLOR_BUFFER_BIT); },
     gl, put,
-    draw({ a, b, bg, text, mA = [1, 0, 0, 0], mB = [1, 0, 0, 0], gA, gB, kind = 0, k = 0, time = 0, over = 0, wipe = -1, key = [0, 0, 0, 0] }) {
-      if (a) put('tA', a); if (b) put('tB', b); if (bg) put('tG', bg); if (text) put('tT', text);
-      gl.viewport(0, 0, canvas.width, canvas.height); gl.uniform2f(un('res'), canvas.width, canvas.height);
+    draw({ a, b, bg, text, mA = [1, 0, 0, 0], mB = [1, 0, 0, 0], gA, gB, kind = 0, k = 0, time = 0, over = 0, wipe = -1, key = Z, eA = Z, eB = Z, pip, blend = 0, amount = 1, crop = Z, rect, cut, hold }) {     // rect = part of the canvas to draw into, cut = columns to touch, both 0..1
+      if (a && !hold) put('tA', a); if (b) put('tB', b); if (bg) put('tG', bg); if (text) put('tT', text);
+      if (pip?.src) put('tG', pip.src); const W = canvas.width, H = canvas.height, R = rect ? [Math.round(rect[0] * W), Math.round(rect[1] * H), Math.round((rect[0] + rect[2]) * W) - Math.round(rect[0] * W), Math.round((rect[1] + rect[3]) * H) - Math.round(rect[1] * H)] : [0, 0, W, H], fit = (n) => cover(n, R[2] / R[3]);
+      gl.viewport(...R); if (cut) { gl.enable(gl.SCISSOR_TEST); gl.scissor(Math.round(cut[0] * W), 0, Math.max(0, Math.round((cut[1] - cut[0]) * W)), H); } else gl.disable(gl.SCISSOR_TEST); gl.uniform2f(un('res'), R[2], R[3]);
+      gl.uniform4f(un('eA'), ...eA); gl.uniform4f(un('eB'), ...eB); gl.uniform4f(un('crop'), ...crop); gl.uniform1i(un('blend'), blend); const ta = R[2] / R[3] / (16 / 9); gl.uniform2f(un('aT'), ta > 1 ? ta : 1, ta > 1 ? 1 : 1 / ta);
+      const S = pip ? pip.shape || 0 : 0; gl.uniform4f(un('pip'), ...(pip ? [pip.x, pip.y, pip.w, S] : Z)); gl.uniform4f(un('pip2'), ...(blend ? [0, amount, 0, 0] : pip ? [pip.rot || 0, pip.border || 0, pip.round ?? .06, pip.shadow || 0] : Z)); gl.uniform4f(un('pkey'), ...(pip?.key || Z)); if (pip) gl.uniform2f(un('aP'), ...cover('tG', S > 0 && S < 4 ? 1 : 16 / 9));
       gl.uniform2f(un('aA'), ...fit('tA')); gl.uniform2f(un('aB'), ...fit('tB')); gl.uniform2f(un('aG'), ...fit('tG')); gl.uniform4f(un('mA'), ...mA); gl.uniform4f(un('mB'), ...mB);
       gl.uniform4fv(un('gA'), gA.flat()); gl.uniform4fv(un('gB'), (gB || gA).flat()); gl.uniform1i(un('kind'), kind); gl.uniform1f(un('k'), k); gl.uniform1f(un('time'), time % 10); gl.uniform1f(un('over'), over); gl.uniform1f(un('wipe'), wipe); gl.uniform4f(un('key'), ...key);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
@@ -86,8 +119,20 @@ export const MOVES = {
   'Zoom Out': (p) => [1.35 - .35 * ez(p), 0, 0, 0],
   'Pan Left': (p) => [1.22, .1 - .2 * ez(p), 0, 0],
   'Pop In': (p, t) => { const a = Math.min(1, t / .45) - 1; return [1 + (1 + 2.7 * a * a * a + 1.7 * a * a - 1) * .55 + .0001, 0, 0, 0].map((v, i) => (i ? v : Math.max(1, 1.55 - (1 + 2.7 * a * a * a + 1.7 * a * a) * .55))); },
+  'Medium shot': () => [1.3, 0, 0, 0],
+  'Close-up': () => [1.9, .06, -.05, 0],
+  'Dutch tilt': () => [1.35, 0, 0, .09],
+  'Handheld': (p, t) => [1.12, Math.sin(t * 1.7) * .018 + Math.sin(t * 3.1) * .008, Math.cos(t * 2.1) * .016, Math.sin(t * 1.3) * .012],
   Shake: (p, t) => [1.08, Math.sin(t * 41) * .012, Math.cos(t * 53) * .014, Math.sin(t * 37) * .009],
 };
+
+/* ---------- effects: strength 0..1 to [blur, pixelate, glow, posterize] and [grain, scanlines, rgb split, vignette] ---------- */
+export const EFFECTS = {
+  None: () => [[0, 0, 0, 0], [0, 0, 0, 0]],
+  'Gaussian Blur': (a) => [[a * .8, 0, 0, 0], [0, 0, 0, 0]], Pixelate: (a) => [[0, a, 0, 0], [0, 0, 0, 0]], Glow: (a) => [[0, 0, a, 0], [0, 0, 0, 0]], Posterize: (a) => [[0, 0, 0, a], [0, 0, 0, 0]],
+  'RGB Split': (a) => [[0, 0, 0, 0], [0, 0, a * 6, 0]], Grain: (a) => [[0, 0, 0, 0], [a * 1.6, 0, 0, 0]], Scanlines: (a) => [[0, 0, 0, 0], [0, a * 1.4, 0, 0]], Vignette: (a) => [[0, 0, 0, 0], [0, 0, 0, a * 1.5]],
+};
+export const BLENDS = ['Normal', 'Multiply', 'Screen', 'Overlay', 'Difference', 'Soft Light', 'Color Dodge', 'Exclusion', 'Lighten'];
 
 /* ---------- titles: the editor's presets, redrawn on a canvas ---------- */
 export const TITLES = ['Title', 'Neon', 'Outline', 'Caption', 'Typewriter', 'Glitch Title', 'Bounce Title', 'Tracking In'];

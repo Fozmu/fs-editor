@@ -3,6 +3,8 @@ import * as THREE from './vendor/three-0.160.0.min.js';
 import { clamp01, lerp, ease, span, back, V, rnd, noise, textTex, LOOKS, PLAIN, createPost } from './gfx.js';
 import { buildLand, trackAt, W, D, BOTTOM, CUT, LAKE } from './land.js';
 import * as film from './film.js';
+import * as show from './show.js';
+import { SONGS, beat, createPlayer } from './music.js';
 
 const boot = window.__boot, $ = (id) => document.getElementById(id);
 const mobileQ = matchMedia('(max-width: 900px)'), small = mobileQ.matches;
@@ -97,6 +99,14 @@ function layFloor(off, t) {
   } });
   bars.instanceMatrix.needsUpdate = true;
 }
+// equalizer for the sound part, a wall of light behind the land
+const NE = 45, eqH = new Float32Array(NE), eq = new THREE.InstancedMesh(box(.92, 1, .35), new THREE.ShaderMaterial({ vertexShader: 'varying vec3 c; varying float y; varying float top; void main(){ vec4 w = modelMatrix * instanceMatrix * vec4(position, 1.); c = instanceColor; y = w.y; top = (modelMatrix * instanceMatrix * vec4(0., .5, 0., 1.)).y; gl_Position = projectionMatrix * viewMatrix * w; }',
+  fragmentShader: 'varying vec3 c; varying float y, top; void main(){ float s = fract((y + 7.) / .85); if (s > .74) discard; float k = smoothstep(-7., 16., y); gl_FragColor = vec4(c * (.1 + .55 * k * k + 1.5 * smoothstep(1.7, 0., top - y)), 1.); }' }), NE); eq.frustumCulled = false; eq.visible = false; scene.add(eq);
+{ const a = new THREE.Color(G), b = new THREE.Color(0x3d9fd6), c = new THREE.Color(); for (let i = 0; i < NE; i++) eq.setColorAt(i, c.copy(a).lerp(b, Math.abs(i / (NE - 1) * 2 - 1)).multiplyScalar(1.25)); }
+// name, then what changes against the section's own shot: angle, height, distance, look target, tilt
+const CUTS = [['Wide', 0, 0, 1, V(0, 0, 0), 0], ['Close-up', .5, -.02, .42, V(9, -1.6, 2), 0], ['Side left', -.75, .02, .78, V(0, 0, 0), 0], ['Low angle', .16, -.12, .6, V(-3, 1.5, 0), 0], ['Dutch tilt', .3, .14, .66, V(-5, -1.5, 0), .13], ['Side right', .8, .05, .74, V(2, 0, 0), 0]];
+const snd = createPlayer(), sndBtn = $('sndBtn'); let songT = 0;
+sndBtn.onclick = () => { if (snd.on) snd.stop(); else snd.start(1, songT); sndBtn.textContent = snd.on ? 'Turn the sound off' : 'Turn the sound on'; };
 let stars;
 { const n = 500, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) { const r = 150 + rnd() * 90, th = rnd() * 6.283, y = 8 + rnd() * 130; a.set([Math.cos(th) * r, y, Math.sin(th) * r], i * 3); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(a, 3)); stars = new THREE.Points(g, new THREE.PointsMaterial({ color: 0xaebfd0, size: 1.6, sizeAttenuation: false, fog: false })); scene.add(stars); }
@@ -144,7 +154,8 @@ const post = createPost(renderer, sun, land.nT, small), F = post.final.uniforms;
 // angle, elevation, distance, look target, drift of the angle while the section is pinned
 const secs = [
   ['top', .46, .33, 53, V(0, 1.2, 0), .2], ['cut', -.3, .36, 60, V(0, 2, 0), .3], ['color', .36, .27, 48, V(0, 2, 0), -.4], ['keys', -.12, .17, 58, V(0, 4.6, 2), .24],
-  ['layers', .52, .27, 84, V(0, 9.4, 0), -.18], ['cams', -.06, .14, 70, V(0, mobileQ.matches ? 13 : 8.8, 0), .14], ['app', .2, .02, 56, V(0, 15.5, 9), -.24], ['cost', -.1, .16, 56, V(0, 6.5, 2), .3], ['get', -.42, .36, 66, V(0, 1, 1), .7],
+  ['layers', .52, .27, 84, V(0, 9.4, 0), -.18], ['cams', -.06, .14, 70, V(0, mobileQ.matches ? 13 : 8.8, 0), .14], ['speed', .34, .2, 47, V(1.5, 2.6, 1), .55], ['sound', -.04, .2, 66, V(0, mobileQ.matches ? 7 : 4.6, 0), .3],
+  ['app', .2, .02, 56, V(0, 15.5, 9), -.24], ['cost', -.1, .16, 56, V(0, 6.5, 2), .3], ['get', -.42, .36, 66, V(0, 1, 1), .7],
   ['again', .46, .33, 53, V(0, 1.2, 0), .2],      // same picture as the intro: from here the page wraps back to the top
 ].map(([id, ang, elv, dist, look, drift]) => ({ id, el: $(id), ang, elv, dist, look, drift, side: $(id).classList.contains('r') ? -1 : 1, top: 0, h: 1, p: 0, v0: 0 }));
 const S = Object.fromEntries(secs.map((s) => [s.id, s]));
@@ -161,12 +172,15 @@ secs.forEach((s) => s.el.addEventListener('focusin', (e) => { if (e.target.match
 const looksEl = $('looks');
 LOOKS.forEach((l, i) => { const b = document.createElement('button'), sw = document.createElement('i'); b.type = 'button'; sw.style.background = `linear-gradient(135deg,${l.s})`; b.append(sw, l.n); b.onclick = () => goTo('color', (i + .8) / 7); looksEl.append(b); l.b = b; });
 
-function measure() {
+function places() {
   mobile = mobileQ.matches; vw = innerWidth; vh = S.top.el.querySelector('.pin').offsetHeight; tripH = 0;
   all_.forEach((n) => { n.top = n.el.offsetTop; n.h = n.el.offsetHeight; if (n.link) n.link.style.flex = String(Math.sqrt(n.h)); });
-  secs.forEach((s) => { s.top = s.el.offsetTop; s.h = s.el.offsetHeight; if (s.id !== 'again') { s.v0 = tripH; tripH += s.h; } });
+  secs.forEach((s) => { s.top = s.el.offsetTop; s.h = s.el.offsetHeight; s.v0 = tripH; if (!['again', 'speed', 'sound'].includes(s.id)) tripH += s.h; });
   if (reduce) S.again.top = S.get.top + S.get.h + vh;     // hidden with reduced motion, which doesn't loop
   pageH = reduce ? S.get.top + S.get.h : S.again.top;
+}
+function measure() {
+  places();
   const ch = canvas.clientHeight; dpr = Math.min(devicePixelRatio || 1, mobile ? 1.5 : 1.25) * quality;
   renderer.setPixelRatio(dpr); renderer.setSize(vw, ch, false);
   post.setSize(Math.round(vw * dpr), Math.round(ch * dpr)); U.px.value = ch * dpr * .5;
@@ -198,7 +212,9 @@ function frame(now) {
   requestAnimationFrame(frame);
   const raw = (now - last) / 1000; last = now;
   const dt = Math.min(.1, raw || .016), t = now / 1000, k = (r) => (reduce ? 1 : 1 - Math.pow(1 - r, dt * 60)), idle = reduce ? 0 : dt;
-  tick += idle;
+  /* speed: a day in two seconds, then almost standing still */
+  const ps = S.speed.p, fast = span(ps, .06, .2) - span(ps, .5, .6), crawl = span(ps, .62, .7) - span(ps, .92, .99), rate = Math.exp(Math.log(16) * fast + Math.log(.05) * crawl), turn = ps <= 0 || ps >= 1 ? 0 : span(ps, .08, .58) * 2;
+  tick += idle * rate; setText($('spV'), Math.round(rate * 100) + '%'); $('spBar').style.transform = `scaleX(${clamp01(Math.log(rate / .05) / Math.log(320)).toFixed(3)})`;
   // Drop resolution one step if this GPU can't keep up.
   if (live && raw > .036 && raw < .2) { if (++slow > 80 && quality > .9) { quality -= .2; slow = 0; measure(); } } else slow = Math.max(0, slow - 1);
 
@@ -207,7 +223,7 @@ function frame(now) {
   sy = lerp(sy, scrollY, k(.16)); if (Math.abs(sy - scrollY) < .3 || Math.abs(sy - scrollY) > vh * 9) sy = scrollY;
   const vel = sy - lastSy; lastSy = sy;
   const covered = covers.some((n) => sy >= n.top && sy + canvas.clientHeight <= n.top + n.h) || covers.some((n, q) => covers[q + 1] && covers[q + 1].top - n.top - n.h < 2 && sy >= n.top && sy + canvas.clientHeight <= covers[q + 1].top + covers[q + 1].h);
-  film.update(sy, vh, vel);
+  film.update(sy, vh, vel); show.update(sy, vh);
   for (const s of secs) s.p = clamp01((sy - s.top) / Math.max(1, s.h - vh));
 
   /* cut */
@@ -275,11 +291,22 @@ function frame(now) {
   sails.rotation.z = tick * .7 + sy * .004; beam.rotation.y = tick * .6; U.time.value = tick;
   boats.forEach((b, n) => { const a = tick * (n ? -.07 : .09) + n * 2.4, r = n ? .5 : .62; b.position.set(LAKE.x + Math.cos(a) * LAKE.rx * r * .8, .0 + Math.sin(tick * 1.4 + n) * .012, LAKE.z + Math.sin(a) * LAKE.rz * r * .7); b.rotation.y = -a - (n ? -1 : 1) * Math.PI / 2; b.rotation.z = Math.sin(tick + n) * .05; });
   birds.forEach((b) => { const a = tick * .16 + b.i * .09, r = 8.5 + (b.i % 3) * .7; b.g.position.set(Math.cos(a) * r, 6.6 + Math.sin(tick * .5 + b.i) * .4 + b.i % 2 * .4, Math.sin(a) * r * .5 + .5); b.g.rotation.y = -a; const f = Math.sin(tick * 8 + b.i * 2) * .55 * (.4 + .6 * Math.max(0, Math.sin(tick * .7 + b.i))); b.a.rotation.z = f; b.b.rotation.z = -f; });
-  floorOff += idle * 1.6 + vel * .012; layFloor(floorOff, tick);
+  floorOff += idle * 1.6 * rate + vel * .012; layFloor(floorOff, tick);
+
+  /* sound: an equalizer grows out of the timeline and the picture switches cameras on the beat */
+  const pq = S.sound.p, up = span(pq, .03, .2) * (1 - span(pq, .92, 1)); eq.visible = up > .01; let shotN = -1;
+  if (eq.visible) {
+    if (snd.on) { songT += dt; snd.tick(songT); } else songT += idle; const L = beat(1) / 4, x = songT / L, n = Math.floor(x), f = x - n, D = SONGS[1], hit = (tr, q) => (D[tr][((n - q) % 16 + 16) % 16] === 'x' ? Math.exp(-(f + q) * .62) : 0), low = hit('k', 0) + hit('k', 1) + hit('k', 2), mid = hit('s', 0) + hit('s', 1) + hit('s', 2), hi = hit('h', 0) + hit('h', 1);
+    for (let i = 0; i < NE; i++) { const u = Math.abs(i / (NE - 1) * 2 - 1), a = (i / (NE - 1) - .5) * 2.7, h = (14.5 - u * u * 6 + low * 9.5 * Math.exp(-u * u * 9) + mid * 7.5 * Math.exp(-((u - .48) ** 2) * 22) + hi * 6 * Math.exp(-((u - .88) ** 2) * 30) + (.5 + .5 * Math.sin(i * 1.7 + n * 1.3)) * 3.2) * up; eqH[i] = Math.max(h, eqH[i] - dt * 18); dummy.position.set(Math.sin(a) * 25, FY + .1 + eqH[i] / 2, 1 - Math.cos(a) * 19); dummy.rotation.set(0, -a, 0); dummy.scale.set(1, eqH[i], 1); dummy.updateMatrix(); eq.setMatrixAt(i, dummy.matrix); }
+    eq.instanceMatrix.needsUpdate = true; if (!reduce && pq > .3 && pq < .88) shotN = Math.floor(n / 8) % CUTS.length;
+  } else if (snd.on) sndBtn.click();
+  setText($('sndCam'), shotN < 0 ? 'Wide' : CUTS[shotN][0]);
 
   /* time of day follows the scroll */
   let a0 = 0; secs.forEach((s, n) => { if (sy >= s.top) a0 = n; });
-  const pg = a0 === secs.length - 1 ? 1 : clamp01((secs[a0].v0 + Math.min(secs[a0].h, sy - secs[a0].top)) / tripH); let di = 0; while (di < day.length - 2 && pg > day[di + 1].t) di++;
+  let pg = a0 === secs.length - 1 ? 1 : clamp01((secs[a0].v0 + Math.min(secs[a0].h, sy - secs[a0].top) * (['speed', 'sound'].includes(secs[a0].id) ? 0 : 1)) / tripH); if (turn) pg = (pg + turn) % 1;
+  const sa = turn * Math.PI * 2; sun.position.set(-31 * Math.cos(sa) - 5 * Math.sin(sa), 18, 5 * Math.cos(sa) - 31 * Math.sin(sa));
+  let di = 0; while (di < day.length - 2 && pg > day[di + 1].t) di++;
   const d0 = day[di], d1 = day[di + 1], df = clamp01((pg - d0.t) / (d1.t - d0.t)), mix = (to, a, b) => to.copy(cA.set(a)).lerp(cB.set(b), df), num = (k) => lerp(d0[k], d1[k], df), night = num('n');
   mix(sun.color, d0.sun, d1.sun); sun.intensity = num('i'); mix(hemi.color, d0.sky, d1.sky); hemi.intensity = num('a') * .5; rim.intensity = num('a') * .75; mix(rim.color, d0.sky, d1.sky);
   if (Math.abs(env - num('a')) > .004) { env = num('a'); all.forEach((m) => { m.envMapIntensity = env * .62; }); }
@@ -297,8 +324,9 @@ function frame(now) {
   cur.ang = lerp(cur.ang, lerp(angA, angB, f) + mouse.sx * .12, s); cur.elv = lerp(cur.elv, lerp(A.elv, B.elv, f) + swoop * .1 + mouse.sy * .05, s);
   cur.dist = lerp(cur.dist, (lerp(A.dist, B.dist, f) + swoop * 7) * far, s); cur.look.lerp(tmp.copy(A.look).lerp(B.look, f), s);
   cur.sx = lerp(cur.sx, portrait ? 0 : lerp(A.side, B.side, f) * .155, s); cur.sy = lerp(cur.sy, portrait ? .2 : .02, s);
-  camera.position.set(cur.look.x + Math.sin(cur.ang) * Math.cos(cur.elv) * cur.dist, cur.look.y + Math.sin(cur.elv) * cur.dist, cur.look.z + Math.cos(cur.ang) * Math.cos(cur.elv) * cur.dist);
-  camera.lookAt(cur.look); sky.position.copy(camera.position);
+  const cs = shotN < 0 ? CUTS[0] : CUTS[shotN], ca = cur.ang + cs[1], ce = cur.elv + cs[2], cd = cur.dist * cs[3], cl = tmp.copy(cur.look).add(cs[4]);
+  camera.position.set(cl.x + Math.sin(ca) * Math.cos(ce) * cd, cl.y + Math.sin(ce) * cd, cl.z + Math.cos(ca) * Math.cos(ce) * cd);
+  camera.lookAt(cl); if (cs[5]) camera.rotateZ(cs[5]); sky.position.copy(camera.position);
   const ch = canvas.clientHeight; camera.setViewOffset(vw, ch, -cur.sx * vw, cur.sy * ch, vw, ch);
   scene.fog.near = cur.dist * .95; scene.fog.far = cur.dist * 2.1;
 
@@ -355,3 +383,4 @@ boot.whenDone(() => { document.documentElement.classList.add('ready'); if (reduc
 let rw = innerWidth, rh = innerHeight;
 addEventListener('resize', () => { if (innerWidth === rw && mobileQ.matches && Math.abs(innerHeight - rh) < 140) return; rw = innerWidth; rh = innerHeight; measure(); });   // ignore the phone address bar sliding away
 document.fonts.ready.then(measure);
+new ResizeObserver(() => { if (innerWidth === rw) places(); }).observe(document.querySelector('main'));      // the mini editor grows and shrinks with its open panel
