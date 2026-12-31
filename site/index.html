@@ -4,7 +4,7 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <title>F.S. Editor: video editor for Windows by Fozmu Studios</title>
-<meta name="description" content="F.S. Editor is a fast video editor for Windows by Fozmu Studios. Cut, grade, animate and export on your own PC, with no uploads and no account." />
+<meta name="description" content="F.S. Editor is a fast, currently free video editor for Windows by Fozmu Studios. Cut, grade, animate and export on your own PC, with no uploads and no account." />
 <meta name="theme-color" content="#07090b" />
 <link rel="canonical" href="https://editor.fozmu.com/" />
 <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
@@ -69,10 +69,12 @@ h1{font-size:clamp(50px,6.7vw,104px);line-height:.94;letter-spacing:-.045em;font
 .props{margin-top:20px;border-top:1px solid var(--line)}
 .props div{display:flex;justify-content:space-between;align-items:center;padding:9px 0;border-bottom:1px solid var(--line);font-size:15px;color:var(--muted)}
 .props b{font:500 14px "JetBrains Mono",monospace;color:var(--accent);font-variant-numeric:tabular-nums}
+.price{display:flex;justify-content:space-between;align-items:baseline;margin:20px 0;padding-top:14px;border-top:1px solid var(--line);color:var(--muted)}
+.price b{font-size:clamp(56px,5.4vw,84px);line-height:1;font-weight:700;letter-spacing:-.04em;color:var(--accent);white-space:nowrap}
 .bar{height:8px;border-radius:4px;background:#20282e;overflow:hidden;margin:20px 0 8px}
 .bar i{display:block;height:100%;width:100%;background:var(--accent);transform-origin:0 50%;transform:scaleX(0)}
 .exp{display:flex;justify-content:space-between;font-size:14px;color:var(--muted);margin-bottom:20px;font-variant-numeric:tabular-nums}
-#get .btn{width:100%}
+#get .btn,#cost .btn{width:100%}
 .pc{display:none;margin-top:12px;font-size:15px}
 .linkbtn{background:none;border:0;padding:8px 0;color:var(--accent);font:600 15px "Space Grotesk",sans-serif;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 .nowin .pc{display:block}
@@ -170,7 +172,7 @@ footer nav{display:flex;gap:22px;flex-wrap:wrap}
 <main>
   <section class="hero" id="top" data-name="Intro" style="--len:190svh"><div class="pin"><div class="in">
     <h1>F.S. Editor</h1>
-    <p class="lead">A fast video editor for Windows. Your footage stays on your own PC from import to export.</p>
+    <p class="lead">A fast video editor for Windows. Currently free, and your footage never leaves your PC.</p>
     <a class="btn js-dl" href="https://github.com/Fozmu/fs-editor-releases/releases/latest">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M6 11l6 6 6-6M4 21h16"/></svg>
       Download for Windows</a>
@@ -221,7 +223,14 @@ footer nav{display:flex;gap:22px;flex-wrap:wrap}
     <p>Keep several videos in one project, and pull any of them out into its own window.</p>
   </div></div></section>
 
-  <section id="get" data-name="Export" style="--len:300svh"><div class="pin"><div class="card">
+  <section id="cost" data-name="Cost" style="--len:260svh"><div class="pin"><div class="card">
+    <h2>F.S. Editor is currently free</h2>
+    <p>Download it, install it and use everything in it. There is no account to create.</p>
+    <div class="price"><span>Cost</span><b>0 €</b></div>
+    <a class="btn js-dl" href="https://github.com/Fozmu/fs-editor-releases/releases/latest">Download for free</a>
+  </div></div></section>
+
+  <section id="get" class="r" data-name="Export" style="--len:300svh"><div class="pin"><div class="card">
     <h2>Export it, then make your own</h2>
     <p class="opt">MP4, H.265, ProRes or GIF, rendered by the ffmpeg that comes built in.</p>
     <div class="bar" aria-hidden="true"><i id="expBar"></i></div>

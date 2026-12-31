@@ -212,6 +212,11 @@ const balloon = new THREE.Group(); gSky.add(balloon);
   add(balloon, box(.55, .42, .55), mat(0x9a6a3c), 0, -.2, 0);
   for (const a of [-1, 1]) for (const b of [-1, 1]) add(balloon, new THREE.CylinderGeometry(.015, .015, .75, 4), mat(0x33281f), a * .22, .3, b * .22);
 }
+// banner the balloon unrolls in the cost section
+const banner = new THREE.Group(); banner.visible = false; balloon.add(banner);
+const bannerGeo = new THREE.PlaneGeometry(9.6, 2.4, 32, 1), bannerX = bannerGeo.attributes.position.clone();
+const bannerMesh = new THREE.Mesh(bannerGeo, glow(0xffffff, { side: THREE.DoubleSide, fog: false })); bannerMesh.position.y = -2.3; banner.add(bannerMesh);
+for (const s of [-1, 1]) { const l = add(banner, new THREE.CylinderGeometry(.02, .02, 4.55, 4), glow(0xdfe8e3), s * 2.3, -.72, 0, false); l.rotation.z = s * 1.36; }
 // flight path with keyframes
 const keyPts = [V(-11.5, 6.2, 5.5), V(-5, 9.4, 3.4), V(1.5, 6.4, 5.8), V(7.4, 9.6, 1.6), V(12.4, 7.4, 4.8)];
 const flight = new THREE.CatmullRomCurve3(keyPts);
@@ -351,7 +356,7 @@ post.uniforms.t.value = target.texture;
 // angle, elevation, distance, look target, drift of the angle while the section is pinned
 const secs = [
   ['top', .5, .42, 60, V(0, 1.5, 0), .16], ['cut', -.3, .4, 64, V(0, 2, 0), .3], ['color', .36, .33, 54, V(0, 2, 0), -.4], ['keys', -.12, .18, 61, V(0, 4.6, 2), .24],
-  ['layers', .52, .27, 84, V(0, 9.4, 0), -.18], ['cams', -.06, .14, 70, V(0, mobileQ.matches ? 13 : 8.8, 0), .14], ['app', .2, .02, 56, V(0, 15.5, 9), -.24], ['get', -.42, .36, 66, V(0, 1, 1), .7],
+  ['layers', .52, .27, 84, V(0, 9.4, 0), -.18], ['cams', -.06, .14, 70, V(0, mobileQ.matches ? 13 : 8.8, 0), .14], ['app', .2, .02, 56, V(0, 15.5, 9), -.24], ['cost', -.1, .16, 56, V(0, 6.5, 2), .3], ['get', -.42, .36, 66, V(0, 1, 1), .7],
 ].map(([id, ang, elv, dist, look, drift]) => ({ id, el: $(id), ang, elv, dist, look, drift, side: $(id).classList.contains('r') ? -1 : 1, top: 0, h: 1, p: 0 }));
 const S = Object.fromEntries(secs.map((s) => [s.id, s]));
 let vw = 1, vh = 1, pageH = 1, mobile = false, dpr = 1;
@@ -425,6 +430,12 @@ function frame(now) {
   balloon.rotation.set(0, tick * .15 + u * 5, roll);
   setText($('kx'), Math.round(960 + pos.x * 60).toString()); setText($('ky'), Math.round(1080 - pos.y * 72).toString()); setText($('kr'), (roll * -57.3).toFixed(1) + '°');
 
+  /* cost: the balloon drifts to the middle and unrolls its banner */
+  const co = span(sy, S.cost.top - vh * .6, S.cost.top + vh * .1) * (1 - span(sy, S.get.top - vh * .7, S.get.top - vh * .1)), un = back(clamp01(co * 2 - 1));
+  balloon.position.lerp(tmp.set(0, 10.6 + Math.sin(tick * .9) * .15, 6), co); balloon.scale.setScalar(1 + co * .55); balloon.rotation.y = lerp(balloon.rotation.y, 0, co);
+  banner.visible = un > .01; banner.scale.set(Math.max(.001, un), 1, 1);
+  if (banner.visible) { const p = bannerGeo.attributes.position; for (let n = 0; n < p.count; n++) p.setZ(n, Math.sin(bannerX.getX(n) * .9 + tick * 2.2) * .16); p.needsUpdate = true; }
+
   /* layers */
   const pl = S.layers.p, out = 1 - span(pl, .86, .98), L = [0, span(pl, .1, .28) * out, span(pl, .28, .46) * out, span(pl, .46, .64) * out];
   gTown.position.y = L[1] * 6.2; gSky.position.y = L[2] * 8.6;
@@ -439,7 +450,7 @@ function frame(now) {
     c.g.position.set(mobile ? 0 : SC_X[n], mobile ? 11 + n * 8.6 : 15.4, -5); });
 
   /* the app: rises behind the shot like a cinema screen, then the second window pulls out of it */
-  const pa = S.app.p, near = clamp01((sy - (S.app.top - vh * .9)) / (vh * .9)) , rise = ease(near) * (1 - span(sy, S.get.top - vh * .75, S.get.top - vh * .1));
+  const pa = S.app.p, near = clamp01((sy - (S.app.top - vh * .9)) / (vh * .9)) , rise = ease(near) * (1 - span(sy, S.cost.top - vh * .75, S.cost.top - vh * .1));
   appG.visible = rise > .01; appG.position.set(0, lerp(-13, 15.5, rise), lerp(-16, 9, rise));
   const pull = span(pa, .34, .62) * (1 - span(pa, .94, 1));
   pop.g.visible = pull > .01; pop.g.scale.setScalar(lerp(.35, 1, pull)); pop.g.position.set(lerp(0, mobile ? 4 : 7.6, pull), lerp(-4, mobile ? -9.5 : -5.6, pull), .4 + pull * 5); pop.g.rotation.y = -.16 * pull; main.g.rotation.y = .05 * pull;
@@ -526,7 +537,7 @@ function bake(group, skip = []) {
     g.computeVertexNormals(); add(group, g, m, 0, 0, 0, m === bakedM);
   });
 }
-bake(gLand); bake(sails); bake(boat); wagons.forEach((g) => bake(g)); folk.forEach((f) => bake(f.g)); clouds.forEach((g) => bake(g)); bake(balloon);
+bake(gLand); bake(sails); bake(boat); wagons.forEach((g) => bake(g)); folk.forEach((f) => bake(f.g)); clouds.forEach((g) => bake(g)); bake(balloon, [banner]);
 bake(gTown, [sails, boat, beam, ...wagons, ...folk.map((f) => f.g)]);
 bake(sel);
 
@@ -538,6 +549,7 @@ trackFrame(BOTTOM, 'V1', G2); trackFrame(0, 'V2', G2); trackFrame(0, 'V3', G2); 
 SC.forEach((c) => { c.lab.material.map = textTex(512, 128, (x, w, h) => { x.fillStyle = '#f2f5f3'; x.font = '600 84px "Space Grotesk",sans-serif'; x.textBaseline = 'middle'; x.fillText(c.name, 0, h / 2); }); });
 { const t = textTex(2048, 512, (x, w, h) => { x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = '700 300px "Space Grotesk",sans-serif'; x.letterSpacing = '-10px'; x.fillStyle = '#fff'; x.fillText('Lakeside', w / 2, h / 2 + 10); });
   const m = new THREE.Mesh(new THREE.PlaneGeometry(26, 6.5), glow(0xffffff, { map: t, transparent: true, fog: false, side: THREE.DoubleSide, depthWrite: false })); m.rotation.x = -.5; gTitle.add(m); }
+bannerMesh.material.map = textTex(1536, 384, (x, w, h) => { x.fillStyle = '#2aff98'; x.fillRect(0, 0, w, h); x.fillStyle = '#04140c'; x.font = '700 210px "Space Grotesk",sans-serif'; x.letterSpacing = '-8px'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('Currently free', w / 2, h / 2 + 12); });
 folk.forEach((f) => f.g.position.set(f.x, height(f.x, f.z), f.z));
 measure();
 boot.to(78, 'Loading the app preview');
