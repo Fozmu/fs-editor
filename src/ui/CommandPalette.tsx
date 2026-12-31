@@ -89,7 +89,7 @@ function buildCommands(): Cmd[] {
 
     { id: 'keys', label: 'Keyboard shortcuts', group: 'Help', icon: 'keyboard', keys: '?', run: () => st().set({ dialog: 'shortcuts' }) },
     { id: 'tour', label: 'Show the tour', group: 'Help', icon: 'sparkle', words: 'tutorial help', run: () => st().set({ dialog: 'tour' }) },
-    { id: 'new131', label: "What's new in 1.3.3", group: 'Help', icon: 'sparkle', run: () => st().set({ dialog: 'whatsnew' }) },
+    { id: 'whatsnew', label: `What's new in ${__APP_VERSION__}`, group: 'Help', icon: 'sparkle', run: () => st().set({ dialog: 'whatsnew' }) },
   ];
   for (const t of TRANSITIONS) {
     if (t.type === 'none') continue;

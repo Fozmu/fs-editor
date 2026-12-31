@@ -78,6 +78,23 @@ try {
   await main.evaluate(() => localStorage.setItem('fs-tour-done', '1'));
   await main.reload();
   await main.waitForSelector('.whatsnew');
+  const { version } = require('../package.json');
+  assert.equal(await main.locator('.wn-table thead th').last().innerText(), version);
+  ok("What's New compares this version with the one before");
+  await main.screenshot({ path: path.join(shots, 'whatsnew.png') });
+  // Shrink the page itself: a real window can't get this small everywhere.
+  const fits = await main.evaluate(() => {
+    const card = document.querySelector('.whatsnew');
+    card.style.maxHeight = '260px';
+    const list = card.querySelector('.wn-scroll');
+    list.scrollTop = 1e6;
+    const c = card.getBoundingClientRect();
+    const b = card.querySelector('.tour-foot button').getBoundingClientRect();
+    const last = list.querySelector('tr:last-child').getBoundingClientRect();
+    return { scrolls: list.scrollTop > 0, button: b.bottom <= c.bottom, last: last.bottom <= list.getBoundingClientRect().bottom + 1 };
+  });
+  assert.deepEqual(fits, { scrolls: true, button: true, last: true });
+  ok("What's New scrolls when it doesn't fit");
   await main.keyboard.press('Escape');
   console.log('platform', process.platform, await main.evaluate(() => navigator.userAgent));
 
