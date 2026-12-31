@@ -88,8 +88,10 @@ index.html, page.css   text and layout
 world.js               the 3D scroll scene: camera shots, time of day, the loop
 land.js, gfx.js        terrain, trees, water, materials; volumetric light, bloom, grading
 play.js                the mini editor under "Try it"
-film.js, tour.js       the scrolled footage; the feature demos
-fx.js, looks.js        WebGL looks, transitions and titles shared by those three
+film.js, show.js       the two scroll scenes on real footage
+tour.js                the sixteen feature demos
+fx.js, looks.js        WebGL looks, effects, blend modes, transitions and titles shared by those four
+music.js               three songs made with Web Audio, no audio files
 clips.js, media/       the test clips
 ```
 

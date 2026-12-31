@@ -104,9 +104,22 @@
     <p>Virtual cameras reframe a single shot as wide, medium, close-up or dutch. They can switch every few seconds, at your markers or on the beat.</p>
   </div></div></section>
 
+  <section id="speed" class="r" data-name="Speed" style="--len:420svh"><div class="pin"><div class="card">
+    <h2>Two days in a moment, or a moment that lasts</h2>
+    <p class="opt">Set any clip between 5% and 1600% speed. Watch the train, the boats and the sun.</p>
+    <div class="spd" aria-hidden="true"><b class="mono" id="spV">100%</b><div><i id="spBar"></i></div><span class="mono">5%</span><span class="mono">1600%</span></div>
+  </div></div></section>
+
+  <section id="sound" data-name="Sound" style="--len:400svh"><div class="pin"><div class="card">
+    <h2>It hears the beat</h2>
+    <p class="opt">The editor finds the beats in your music, and the virtual cameras cut on them.</p>
+    <div class="props one" aria-hidden="true"><div>Camera<b id="sndCam">Wide</b></div></div>
+    <button class="btn" id="sndBtn" type="button">Turn the sound on</button>
+  </div></div></section>
+
   <section id="play" class="solid" data-name="Try it">
     <div class="wrap">
-      <div class="flat-head"><h2>Now you edit it</h2><p>A small version of the editor with test clips, right here in your browser. Six steps, and you leave with a finished video.</p></div>
+      <div class="flat-head"><h2>Now you edit it</h2><p>A small version of the editor with test clips, right here in your browser. Ten things to try, and you leave with a finished video.</p></div>
       <div class="ed" id="pbEd">
         <div class="pb-tabs" id="pbTabs" role="tablist" aria-label="Editing steps"></div>
         <div class="pb-view"><canvas id="pbView" aria-label="Video preview"></canvas><span id="pbTc" class="mono">00:00:00</span><p class="pb-load" id="pbLoad">Loading the test clips</p><p class="pb-load" id="pbMsg" hidden></p></div>
@@ -116,9 +129,9 @@
           <button id="pbSplit" type="button">Split</button><button id="pbRange" type="button" aria-pressed="false">Select range</button><button id="pbDel" type="button">Delete</button><button id="pbUndo" type="button">Undo</button>
           <span id="pbSay" role="status"></span>
         </div>
-        <div class="pb-tl" id="pbTimeline"><div class="pb-in"><div id="pbRuler" class="mono"></div><div id="pbTitles"></div><div id="pbLane"></div><div id="pbSel" hidden></div><div id="pbHead"></div></div></div>
+        <div class="pb-tl" id="pbTimeline"><div class="pb-in"><div id="pbRuler" class="mono"></div><div id="pbTitles"></div><div id="pbLane"></div><canvas id="pbMusic" hidden aria-hidden="true"></canvas><div id="pbSel" hidden></div><div id="pbHead"></div></div></div>
       </div>
-      <p class="pb-foot"><b id="pbCount">0 of 6 done</b><span>The real editor has the same timeline, with as many tracks as you want.</span></p>
+      <div class="pb-foot"><b id="pbCount">0 of 10 done</b><button id="pbLuck" type="button">Surprise me</button><button id="pbReset" type="button">Start over</button><span>The real editor has the same timeline, with as many tracks as you want.</span></div>
     </div>
   </section>
 
@@ -139,7 +152,7 @@
 
   <section id="tour" class="solid" data-name="Features">
     <div class="wrap">
-      <div class="flat-head"><h2>Play with the good parts</h2><p>Eight things the editor does. Every one of these reacts to you.</p></div>
+      <div class="flat-head"><h2>Play with the good parts</h2><p>Sixteen things the editor does. Every one of these reacts to you.</p></div>
       <div class="tr-nav"><div class="pb-tabs" id="trTabs" role="tablist" aria-label="Features"></div><button id="trPrev" type="button" aria-label="Previous">&#8592;</button><button id="trNext" type="button" aria-label="Next">&#8594;</button></div>
     </div>
     <div class="tr-track" id="trTrack">
@@ -151,8 +164,32 @@
       <article class="tr-card" data-tab="Overlays"><div class="tr-stage"><img src="/media/town-1.webp" alt="" loading="lazy" decoding="async" /></div><div class="tr-ctl"><h3>A video on top of a video</h3><p>Drag it anywhere. Masks, borders and corner radius are built in.</p></div></article>
       <article class="tr-card" data-tab="Beat cameras"><div class="tr-stage"><img src="/media/camel-1.webp" alt="" loading="lazy" decoding="async" /></div><div class="tr-ctl"><h3>One shot, cut on the beat</h3><p>Virtual cameras reframe a single clip and switch with the music. This is one camera and one take.</p></div></article>
       <article class="tr-card" data-tab="Formats"><div class="tr-stage"><img src="/media/dawn-1.webp" alt="" loading="lazy" decoding="async" /></div><div class="tr-ctl"><h3>One edit, every screen</h3><p>Switch the shape of your video for phones, squares or cinema, then export it.</p></div></article>
+      <article class="tr-card" data-tab="Keyframes"><div class="tr-stage"><img src="/media/town-1.webp" alt="" loading="lazy" decoding="async" /></div><div class="tr-ctl"><h3>Draw where it flies</h3><p>Drag a path across the picture and the balloon follows it. The diamonds are the keyframes the editor would set for you.</p></div></article>
+      <article class="tr-card" data-tab="Effects"><div class="tr-stage"><img src="/media/camel-1.webp" alt="" loading="lazy" decoding="async" /></div><div class="tr-ctl"><h3>Blur it, break it, make it glow</h3><p>Stack as many as you want on a clip, or put them on an adjustment layer above everything.</p></div></article>
+      <article class="tr-card" data-tab="Blend modes"><div class="tr-stage"><img src="/media/potter-1.webp" alt="" loading="lazy" decoding="async" /></div><div class="tr-ctl"><h3>Melt two shots together</h3><p>Sixteen blend modes in the editor. Nine of them are here.</p></div></article>
+      <article class="tr-card" data-tab="Color"><div class="tr-stage"><img src="/media/river-1.webp" alt="" loading="lazy" decoding="async" /></div><div class="tr-ctl"><h3>Grade it yourself</h3><p>The graph shows what your changes do to red, green and blue.</p></div></article>
+      <article class="tr-card" data-tab="Cameras"><div class="tr-stage"><img src="/media/bazaar-1.webp" alt="" loading="lazy" decoding="async" /></div><div class="tr-ctl"><h3>Seven cameras, one take</h3><p>Reframe a shot without filming it again. The small picture shows what the camera sees.</p></div></article>
+      <article class="tr-card" data-tab="Frame"><div class="tr-stage"><img src="/media/clouds-1.webp" alt="" loading="lazy" decoding="async" /></div><div class="tr-ctl"><h3>Put it in a frame</h3><p>Drag the picture around and change how it sits on the background.</p></div></article>
+      <article class="tr-card" data-tab="Shortcuts"><div class="tr-stage"><img src="/media/camel-1.webp" alt="" loading="lazy" decoding="async" /></div><div class="tr-ctl"><h3>Keep your hands on the keys</h3><p>These are the editor&#39;s real shortcuts. Press them on your keyboard, or tap them here.</p></div></article>
+      <article class="tr-card" data-tab="Mixer"><div class="tr-stage"><img src="/media/morning-1.webp" alt="" loading="lazy" decoding="async" /></div><div class="tr-ctl"><h3>Mix the sound</h3><p>Mute a track, solo a track, or pull the drums up. Volume can be keyframed in the editor.</p></div></article>
     </div>
   </section>
+
+  <section id="show" class="solid" data-name="More" style="--len:1720svh"><div class="pin">
+    <canvas id="shView" aria-hidden="true"></canvas><div class="sh-shade"></div>
+    <div id="shPath" class="sh-x" aria-hidden="true"></div><div id="shWave" class="sh-x" aria-hidden="true"><span id="shWaveHead"></span></div><div id="shHead" aria-hidden="true"></div>
+    <div class="fl-cap"><h3>One shot, 57 moods</h3><p>Every look is a starting point. Change whatever you want afterwards.</p><b class="mono" aria-hidden="true"></b></div>
+    <div class="fl-cap"><h3>Animate anything</h3><p>Set a few keyframes and the editor fills in the rest.</p><b class="mono" aria-hidden="true"></b></div>
+    <div class="fl-cap"><h3>Green screen gone</h3><p>Pick the colour once and swap the background as often as you like.</p><b class="mono" aria-hidden="true"></b></div>
+    <div class="fl-cap"><h3>Any shape on top</h3><p>Put a second video over the first and drag it into place.</p><b class="mono" aria-hidden="true"></b></div>
+    <div class="fl-cap"><h3>Keep stacking</h3><p>There is no limit on tracks.</p><b class="mono" aria-hidden="true"></b></div>
+    <div class="fl-cap"><h3>Multiply</h3><p>Sixteen blend modes for textures, light leaks and double exposures.</p></div>
+    <div class="fl-cap"><h3>Pixelate</h3><p>Effects stack, and each one can be keyframed.</p></div>
+    <div class="fl-cap top"><h3>26 title presets</h3><p>Any font, any colour, and your own animation on top.</p><b class="mono" aria-hidden="true"></b></div>
+    <div class="fl-cap"><h3>Cut to the music</h3><p>It finds the beats and switches cameras on them. This is one single take.</p><b class="mono" aria-hidden="true"></b></div>
+    <div class="fl-cap"><h3>16:9</h3><p>One edit for every screen, up to 4K.</p></div>
+    <div class="fl-cap"><h3>Ctrl Z</h3><p>Changed your mind? The last 200 steps are always there.</p><b class="mono" aria-hidden="true"></b></div>
+  </div></section>
 
   <section id="app" class="r" data-name="The app" style="--len:380svh"><div class="pin"><div class="card">
     <h2>This is the real thing</h2>
