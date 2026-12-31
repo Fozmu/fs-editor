@@ -3,6 +3,8 @@ export interface DesktopBridge {
   info(): Promise<{ version: string; platform: string; packaged: boolean }>;
   /** UI zoom factor (1 = 100%). Missing on builds before 1.3.1. */
   setZoom?(factor: number): void;
+  /** 1.3.2: open one video of a project in its own window. */
+  popout?(o: { project: string; video: string; title: string }): Promise<void>;
   openMediaDialog(multi?: boolean): Promise<{ path: string; name: string; size: number }[]>;
   openProjectDialog(): Promise<{ path: string; text: string } | null>;
   readProject(path: string): Promise<{ path: string; text: string }>;

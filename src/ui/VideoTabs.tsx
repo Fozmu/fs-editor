@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useStore } from '../store';
 import { deleteVideo, duplicateVideo, listVideos, newVideo, newVideoFromSelection, renameVideo, switchVideo } from '../engine/sequences';
+import { popOutVideo } from '../engine/sync';
 import { formatShort, projectDuration } from '../engine/project';
 import { Icon } from './Icon';
 import { MOD, useMenu } from './common';
@@ -17,6 +18,7 @@ export function VideoTabs() {
     e.stopPropagation();
     useMenu.getState().open(e.clientX, e.clientY, [
       { label: 'Open', icon: 'film', action: () => switchVideo(id) },
+      { label: 'Open in its own window', icon: 'popout', action: () => popOutVideo(id) },
       { label: 'Rename…', icon: 'text', action: () => setEditing(id) },
       { label: 'Duplicate', icon: 'copy', action: () => duplicateVideo(id) },
       { sep: true },
@@ -55,6 +57,18 @@ export function VideoTabs() {
             />
           ) : (
             <span>{v.name}</span>
+          )}
+          {v.open && (
+            <button
+              className="vtab-x"
+              title="Open this video in its own window"
+              onClick={(e) => {
+                e.stopPropagation();
+                popOutVideo(v.id);
+              }}
+            >
+              <Icon name="popout" size={11} />
+            </button>
           )}
           {videos.length > 1 && v.open && (
             <button

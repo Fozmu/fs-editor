@@ -5,6 +5,7 @@ const invoke = (ch) => (...args) => ipcRenderer.invoke(ch, ...args);
 
 contextBridge.exposeInMainWorld('fsDesktop', {
   info: invoke('app:info'),
+  popout: invoke('window:popout'),
   setZoom: (f) => webFrame.setZoomFactor(Math.max(0.6, Math.min(2, Number(f) || 1))),
   openMediaDialog: invoke('dialog:openMedia'),
   openProjectDialog: invoke('dialog:openProject'),

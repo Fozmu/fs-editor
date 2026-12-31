@@ -53,7 +53,7 @@ export function LeftPanel() {
           <small>{page.hint}</small>
         </div>
         <button className="ibtn sm" title="Hide panel" onClick={() => usePrefs.getState().set({ libOpen: false })}>
-          <Icon name="chevL" size={14} />
+          <Icon name="close" size={12} />
         </button>
       </div>
       {tab !== 'media' && (
@@ -161,8 +161,9 @@ function MediaBin() {
         icon: 'trash',
         danger: true,
         action: () => {
-          const used = useStore.getState().project.clips.filter((c) => c.mediaId === m.id).length;
-          if (used && !confirm(`"${m.name}" is used by ${used} clip(s) on the timeline. Remove them too?`)) return;
+          const p = useStore.getState().project;
+          const used = [p, ...(p.sequences ?? [])].flatMap((v) => v.clips).filter((c) => c.mediaId === m.id).length;
+          if (used && !confirm(`"${m.name}" is used by ${used} clip(s) in this project. Remove them too?`)) return;
           useStore.getState().removeMedia(m.id);
           forgetMedia(m.id);
           deleteMediaBlob(m.id).catch(() => {});

@@ -151,6 +151,47 @@ function createWindow() {
   else win.loadURL(`${APP_ORIGIN}/index.html`);
 }
 
+/** 1.3.2: a video of the open project in its own window. Windows keep each other in sync over BroadcastChannel. */
+const popouts = new Map();
+function openPopout({ project, video, title } = {}) {
+  const key = `${project}:${video}`;
+  const old = popouts.get(key);
+  if (old && !old.isDestroyed()) {
+    old.focus();
+    return;
+  }
+  const w = new BrowserWindow({
+    width: 1400,
+    height: 860,
+    minWidth: 960,
+    minHeight: 600,
+    backgroundColor: '#0c0d0f',
+    title: `${title || 'Video'} — F.S. Editor`,
+    icon: path.join(__dirname, '..', 'build', 'icon.png'),
+    show: false,
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.cjs'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+      backgroundThrottling: false,
+    },
+  });
+  w.once('ready-to-show', () => w.show());
+  w.webContents.setWindowOpenHandler(({ url }) => {
+    if (/^https?:/.test(url)) shell.openExternal(url);
+    return { action: 'deny' };
+  });
+  w.webContents.on('will-navigate', (e, url) => {
+    if (!url.startsWith(APP_ORIGIN) && !(DEV_URL && url.startsWith(DEV_URL))) e.preventDefault();
+  });
+  w.on('closed', () => popouts.delete(key));
+  popouts.set(key, w);
+  const q = `?popout=1&project=${encodeURIComponent(project || '')}&video=${encodeURIComponent(video || '')}`;
+  if (DEV_URL) w.loadURL(DEV_URL.replace(/\/?$/, '/') + q);
+  else w.loadURL(`${APP_ORIGIN}/index.html${q}`);
+}
+
 function buildMenu() {
   const cmd = (id) => () => send('menu', id);
   const noAccel = { registerAccelerator: false };
@@ -347,6 +388,7 @@ function registerIpc() {
     { name: 'All files', extensions: ['*'] },
   ];
 
+  ipcMain.handle('window:popout', (_e, o) => openPopout(o));
   ipcMain.handle('app:info', () => ({ version: app.getVersion(), platform: process.platform, packaged: app.isPackaged }));
 
   ipcMain.handle('dialog:openMedia', async (_e, multi = true) => {
