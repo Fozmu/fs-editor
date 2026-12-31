@@ -391,8 +391,8 @@ function frame(now) {
   const raw = (now - last) / 1000; last = now;
   const dt = Math.min(.1, raw || .016), t = now / 1000, k = (r) => (reduce ? 1 : 1 - Math.pow(1 - r, dt * 60)), idle = reduce ? 0 : dt;
   tick += idle;
-  // Drop resolution once or twice if this GPU can't keep up.
-  if (live && raw > .03 && raw < .5) { if (++slow > 50 && quality > .75) { quality -= .2; slow = 0; measure(); } } else slow = Math.max(0, slow - 1);
+  // Drop resolution one step if this GPU can't keep up.
+  if (live && raw > .036 && raw < .2) { if (++slow > 80 && quality > .9) { quality -= .2; slow = 0; measure(); } } else slow = Math.max(0, slow - 1);
 
   sy = lerp(sy, scrollY, k(.16)); if (Math.abs(sy - scrollY) < .3) sy = scrollY;
   const vel = sy - lastSy; lastSy = sy;
