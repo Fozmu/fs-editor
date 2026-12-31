@@ -270,3 +270,6 @@ h1,.h1{font-size:clamp(50px,6.7vw,104px);line-height:.94;letter-spacing:-.045em;
 .onsolid header{background:rgba(7,9,11,.88);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
 header{border-bottom:1px solid transparent;transition:background .25s}
 html.flat #play,html.flat #tour,html.flat #lane a[href="#play"],html.flat #lane a[href="#tour"]{display:none}
+/* the timeline bar belongs to the first scroll scene only */
+#strip{transition:transform .45s cubic-bezier(.3,.7,.2,1),visibility 0s}.nobar #strip{transform:translateY(110%);visibility:hidden;transition:transform .45s cubic-bezier(.5,0,.8,.4),visibility 0s .45s}
+#play,#film,#tour,#app,#cost,#get{--strip:0px}html.flat #strip{display:none}

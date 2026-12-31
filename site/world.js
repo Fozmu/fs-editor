@@ -149,11 +149,11 @@ const secs = [
 ].map(([id, ang, elv, dist, look, drift]) => ({ id, el: $(id), ang, elv, dist, look, drift, side: $(id).classList.contains('r') ? -1 : 1, top: 0, h: 1, p: 0, v0: 0 }));
 const S = Object.fromEntries(secs.map((s) => [s.id, s]));
 const all_ = [...document.querySelectorAll('main > section')].filter((e) => e.id !== 'again').map((el) => ({ id: el.id, el, top: 0, h: 1 }));     // every section, including the flat ones
-const covers = all_.filter((n) => !S[n.id]);
+const covers = all_.filter((n) => !S[n.id]), reel = all_.slice(0, all_.findIndex((n) => n.id === 'play'));     // reel: the first scroll scene, the only part with the timeline bar
 let vw = 1, vh = 1, pageH = 1, tripH = 1, mobile = false, dpr = 1;
 const head = $('head'), lane = $('lane');
-all_.forEach((s) => { const a = document.createElement('a'); a.href = '#' + s.id; a.textContent = s.el.dataset.name; a.setAttribute('aria-label', s.el.dataset.name); a.dataset.go = s.id; lane.insertBefore(a, head); s.link = a; });
-function goTo(id, at = id === 'top' || !S[id] ? 0 : id === 'get' ? .97 : .5) { const s = S[id] || all_.find((n) => n.id === id), ed = { play: 'pbEd', tour: 'trTrack' }[id]; if (ed) { const r = $(ed).getBoundingClientRect(); return scrollTo({ top: Math.min(scrollY + r.top - 76, Math.max(s.top, scrollY + r.bottom - innerHeight + $('strip').offsetHeight + 14)), behavior: 'auto' }); } scrollTo({ top: s.top + (s.h - vh) * at, behavior: reduce || Math.abs(s.top - scrollY) > vh * 14 ? 'auto' : 'smooth' }); }
+reel.forEach((s) => { const a = document.createElement('a'); a.href = '#' + s.id; a.textContent = s.el.dataset.name; a.setAttribute('aria-label', s.el.dataset.name); a.dataset.go = s.id; lane.insertBefore(a, head); s.link = a; });
+function goTo(id, at = id === 'top' || !S[id] ? 0 : id === 'get' ? .97 : .5) { const s = S[id] || all_.find((n) => n.id === id), ed = { play: 'pbEd', tour: 'trTrack' }[id]; if (ed) { const r = $(ed).getBoundingClientRect(); return scrollTo({ top: Math.min(scrollY + r.top - 76, Math.max(s.top, scrollY + r.bottom - innerHeight + 14)), behavior: 'auto' }); } scrollTo({ top: s.top + (s.h - vh) * at, behavior: reduce || Math.abs(s.top - scrollY) > vh * 14 ? 'auto' : 'smooth' }); }
 document.addEventListener('click', (e) => { const a = e.target.closest('[data-go]'); if (a) { e.preventDefault(); goTo(a.dataset.go); } });
 document.querySelector('.skip').addEventListener('click', (e) => { e.preventDefault(); goTo('get'); S.get.el.querySelector('.btn').focus({ preventScroll: true }); });
 // Tabbing into a pinned card lands at the start of its section, before anything has happened, so go to its middle.
@@ -163,7 +163,7 @@ LOOKS.forEach((l, i) => { const b = document.createElement('button'), sw = docum
 
 function measure() {
   mobile = mobileQ.matches; vw = innerWidth; vh = S.top.el.querySelector('.pin').offsetHeight; tripH = 0;
-  all_.forEach((n) => { n.top = n.el.offsetTop; n.h = n.el.offsetHeight; n.link.style.flex = String(Math.sqrt(n.h)); });
+  all_.forEach((n) => { n.top = n.el.offsetTop; n.h = n.el.offsetHeight; if (n.link) n.link.style.flex = String(Math.sqrt(n.h)); });
   secs.forEach((s) => { s.top = s.el.offsetTop; s.h = s.el.offsetHeight; if (s.id !== 'again') { s.v0 = tripH; tripH += s.h; } });
   if (reduce) S.again.top = S.get.top + S.get.h + vh;     // hidden with reduced motion, which doesn't loop
   pageH = reduce ? S.get.top + S.get.h : S.again.top;
@@ -177,7 +177,7 @@ let quality = 1;
 /* ---------- frame ---------- */
 const cur = { ang: 1.25, elv: .16, dist: 24, look: V(0, 1.5, 0), sx: 0, sy: 0 }, mouse = { x: 0, y: 0, sx: 0, sy: 0 };
 if (!mobileQ.matches) addEventListener('pointermove', (e) => { mouse.x = e.clientX / innerWidth - .5; mouse.y = e.clientY / innerHeight - .5; }, { passive: true });
-let last = 0, sy = 0, floorOff = 0, lastSy = 0, frameNo = 0, slow = 0, live = false, laps = 0, tick = 0;
+let last = 0, sy = 0, floorOff = 0, lastSy = 0, frameNo = 0, slow = 0, live = false, tick = 0;
 const setText = (el, s) => { if (el.textContent !== s) el.textContent = s; };
 const steps = (list, n) => { for (let i = 0; i < list.length; i++) list[i].classList.toggle('on', i === n); };
 const cutLis = $('cutSteps').children, layLis = $('layerSteps').children;
@@ -203,7 +203,7 @@ function frame(now) {
   if (live && raw > .036 && raw < .2) { if (++slow > 80 && quality > .9) { quality -= .2; slow = 0; measure(); } } else slow = Math.max(0, slow - 1);
 
   // The page never ends: the last section shows the same picture as the first, so jumping back by one lap is invisible.
-  if (live && !reduce && scrollY >= pageH + 2) { scrollTo({ top: scrollY - pageH, behavior: 'instant' }); sy -= pageH; lastSy -= pageH; laps++; }
+  if (live && !reduce && scrollY >= pageH + 2) { scrollTo({ top: scrollY - pageH, behavior: 'instant' }); sy -= pageH; lastSy -= pageH; }
   sy = lerp(sy, scrollY, k(.16)); if (Math.abs(sy - scrollY) < .3 || Math.abs(sy - scrollY) > vh * 9) sy = scrollY;
   const vel = sy - lastSy; lastSy = sy;
   const covered = covers.some((n) => sy >= n.top && sy + canvas.clientHeight <= n.top + n.h) || covers.some((n, q) => covers[q + 1] && covers[q + 1].top - n.top - n.h < 2 && sy >= n.top && sy + canvas.clientHeight <= covers[q + 1].top + covers[q + 1].h);
@@ -305,9 +305,12 @@ function frame(now) {
   /* page UI */
   document.body.classList.toggle('onsolid', ['play', 'tour'].some((i) => { const n = all_.find((q) => q.id === i); return sy > n.top - 60 && sy < n.top + n.h - 60; }));
   document.body.classList.toggle('scrolled', sy > vh * .7 && sy < pageH - vh * .4);
-  const x = clamp01(sy / pageH); let hx = 0; { let n = 0; all_.forEach((q, m) => { if (sy >= q.top) n = m; }); const c = all_[n]; hx = c.link.offsetLeft + clamp01((sy - c.top) / c.h) * c.link.offsetWidth; all_.forEach((q, m) => q.link.classList.toggle('on', m === n)); }
-  head.style.transform = `translateX(${hx}px)`;
-  const fr = Math.round((x + laps) * 2700), two = (n) => String(n).padStart(2, '0'); setText($('tc'), `00:${two(Math.floor(fr / 1800))}:${two(Math.floor(fr / 30) % 60)}:${two(fr % 30)}`);
+  // The bar slides away after the first scene and returns with the last section, which already is the start of the next lap.
+  const reelEnd = reel[reel.length - 1].top + reel[reel.length - 1].h, home = sy > pageH - vh * .5, ry = home ? Math.max(0, sy - pageH) : Math.min(sy, reelEnd);
+  document.body.classList.toggle('nobar', !home && sy > reelEnd - vh * .9);
+  let n = 0; reel.forEach((q, m) => { if (ry >= q.top) n = m; }); const c = reel[n]; reel.forEach((q, m) => q.link.classList.toggle('on', m === n));
+  head.style.transform = `translateX(${c.link.offsetLeft + clamp01((ry - c.top) / c.h) * c.link.offsetWidth}px)`;
+  const fr = Math.round(ry / reelEnd * 1350), two = (v) => String(v).padStart(2, '0'); setText($('tc'), `00:${two(Math.floor(fr / 1800))}:${two(Math.floor(fr / 30) % 60)}:${two(fr % 30)}`);
 
   /* render, unless a flat section covers the whole screen */
   if (covered && live) return;
