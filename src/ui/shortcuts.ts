@@ -147,6 +147,10 @@ export function installShortcuts() {
       case 'S':
         st.splitAtPlayhead();
         return handled();
+      case 'e':
+      case 'E':
+        if (!e.repeat) st.closeGapAtPlayhead();
+        return handled();
       case 'm':
       case 'M':
         st.addMarker();

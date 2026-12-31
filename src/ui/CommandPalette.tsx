@@ -58,6 +58,7 @@ function buildCommands(): Cmd[] {
     { id: 'play', label: 'Play / pause', group: 'Edit', icon: 'play', keys: 'Space', run: () => st().setPlaying(!st().playing) },
     { id: 'split', label: 'Split at playhead', group: 'Edit', icon: 'split', keys: 'S', words: 'cut razor', run: () => st().splitAtPlayhead() },
     { id: 'del', label: 'Delete selected clips', group: 'Edit', icon: 'trash', keys: 'Del', words: 'remove', run: () => st().deleteSelected() },
+    { id: 'gap', label: 'Close gap at the playhead', group: 'Edit', icon: 'ripple', keys: 'E', words: 'empty space blank fill ripple', run: () => st().closeGapAtPlayhead() },
     { id: 'rdel', label: 'Ripple delete (close the gap)', group: 'Edit', icon: 'ripple', keys: 'Shift+Del', run: () => st().deleteSelected(true) },
     { id: 'dup', label: 'Duplicate selected clips', group: 'Edit', icon: 'copy', keys: `${MOD}+D`, run: () => st().duplicate() },
     { id: 'copy', label: 'Copy', group: 'Edit', icon: 'copy', keys: `${MOD}+C`, run: () => st().copy() },
@@ -88,7 +89,7 @@ function buildCommands(): Cmd[] {
 
     { id: 'keys', label: 'Keyboard shortcuts', group: 'Help', icon: 'keyboard', keys: '?', run: () => st().set({ dialog: 'shortcuts' }) },
     { id: 'tour', label: 'Show the tour', group: 'Help', icon: 'sparkle', words: 'tutorial help', run: () => st().set({ dialog: 'tour' }) },
-    { id: 'new131', label: "What's new in 1.3.2", group: 'Help', icon: 'sparkle', run: () => st().set({ dialog: 'whatsnew' }) },
+    { id: 'new131', label: "What's new in 1.3.3", group: 'Help', icon: 'sparkle', run: () => st().set({ dialog: 'whatsnew' }) },
   ];
   for (const t of TRANSITIONS) {
     if (t.type === 'none') continue;

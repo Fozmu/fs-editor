@@ -452,7 +452,7 @@ function registerIpc() {
   ipcMain.handle('file:stat', async (_e, p) => {
     try {
       const s = await fsp.stat(p);
-      return { exists: true, size: s.size };
+      return { exists: true, size: s.size, mtime: s.mtimeMs };
     } catch {
       return { exists: false, size: 0 };
     }

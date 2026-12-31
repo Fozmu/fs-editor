@@ -4,7 +4,7 @@ import { Icon } from './Icon';
 import { MOD } from './common';
 
 /** Bump when there is a new announcement; each id is shown once per device. */
-const SEEN_KEY = 'fs-whatsnew-1.3.2';
+const SEEN_KEY = 'fs-whatsnew-1.3.3';
 
 export function shouldShowWhatsNew() {
   try {
@@ -48,7 +48,29 @@ export function WhatsNew() {
       <div className="tour-dim" onClick={close} />
       <div className="tour-card whatsnew">
         <div className="wn-tag">New</div>
-        <div className="tour-title">F.S. Editor 1.3.2: new layout, more windows</div>
+        <div className="tour-title">F.S. Editor 1.3.3: close gaps with E, waveforms everywhere</div>
+        <div className="wn-feature">
+          <span className="wn-ico">
+            <Icon name="ripple" size={18} />
+          </span>
+          <div>
+            <b>Press E to close a gap</b>
+            <p>
+              Empty space between your cuts? <kbd>E</kbd> pulls everything after it back, on all tracks together, so picture and sound stay in sync. It closes the gap at the playhead, or the next one. Press it again for the one after that.
+            </p>
+          </div>
+        </div>
+        <div className="wn-feature">
+          <span className="wn-ico">
+            <Icon name="music" size={18} />
+          </span>
+          <div>
+            <b>Waveforms show up in new windows</b>
+            <p>
+              Each file's sound is analysed once and saved, so waveforms are there when you open a video in a new window or come back to a project. For long recordings the waveform fills in while the sound is still being read.
+            </p>
+          </div>
+        </div>
         <div className="wn-feature">
           <span className="wn-ico">
             <Icon name="panelL" size={18} />

@@ -69,6 +69,8 @@ interface State {
   splitAt: (clipId: string, t: number) => void;
   deleteSelected: (ripple?: boolean) => void;
   closeGap: (trackId: string, t: number) => void;
+  /** Closes empty space across all tracks: at the playhead, else the next one after it, else the last one before it. */
+  closeGapAtPlayhead: () => void;
   copy: () => void;
   paste: () => void;
   duplicate: () => void;
@@ -303,6 +305,25 @@ export const useStore = create<State>((set, get) => ({
       if (shift <= EPS) return;
       for (const c of after) c.start -= shift;
     }),
+  closeGapAtPlayhead: () => {
+    const { project, playhead } = get();
+    const locked = new Set(project.tracks.filter((t) => t.locked).map((t) => t.id));
+    // Only space that is empty on every track counts, so picture and sound stay in sync.
+    const gaps: { from: number; to: number }[] = [];
+    let end = 0;
+    for (const c of project.clips.filter((x) => !locked.has(x.trackId)).sort((a, b) => a.start - b.start)) {
+      if (c.start - end > 0.5 / project.fps) gaps.push({ from: end, to: c.start });
+      end = Math.max(end, clipEnd(c));
+    }
+    const gap = gaps.find((g) => g.to >= playhead - EPS) ?? gaps[gaps.length - 1];
+    if (!gap) return get().toast('No empty space to close');
+    const shift = gap.to - gap.from;
+    get().edit((p) => {
+      for (const c of p.clips) if (!locked.has(c.trackId) && c.start >= gap.to - EPS) c.start = Math.max(gap.from, c.start - shift);
+      for (const m of p.markers) if (m.t >= gap.to - EPS) m.t -= shift;
+    });
+    get().setPlayhead(gap.from);
+  },
   copy: () => {
     const { selection, project } = get();
     const clips = project.clips.filter((c) => selection.includes(c.id));

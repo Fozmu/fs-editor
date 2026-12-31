@@ -44,7 +44,7 @@ Every pull request also builds the installer — download it from the workflow r
 - Unlimited video / audio tracks; hide, mute, solo, lock, track volume, resizable lanes
 - Tools: Selection (V), Razor (C), Ripple edit (B), Slip (Y)
 - Move across tracks, trim, overwrite edits, snapping, marquee & multi-select
-- Split, delete, ripple delete, close gap, copy/paste/duplicate, Alt-drag duplicate
+- Split, delete, ripple delete, close gap (E), copy/paste/duplicate, Alt-drag duplicate
 - Markers, In/Out points, zoom (Ctrl+wheel), undo/redo (200 steps)
 
 **Effect Controls (keyframeable)**
