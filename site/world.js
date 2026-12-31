@@ -233,9 +233,9 @@ function trackFrame(y, label, on) {
 
 /* ---------- selection box around the shot, like in the viewer ---------- */
 const sel = new THREE.Group(); scene.add(sel);
-{ const x = W / 2 + .9, z = D / 2 + .9, y = BOTTOM - .1, m = glow(G);
+{ const x = W / 2 + .9, z = D / 2 + .9, y = BOTTOM - .1, m = glow(G), hm = glow(0xffffff);
   for (const [w, d, a, b] of [[2 * x, .09, 0, z], [2 * x, .09, 0, -z], [.09, 2 * z, x, 0], [.09, 2 * z, -x, 0]]) add(sel, box(w, .09, d), m, a, y, b, false);
-  for (const a of [-1, 0, 1]) for (const b of [-1, 0, 1]) if (a || b) add(sel, box(.6, .3, .6), glow(0xffffff), a * x, y, b * z, false); }
+  for (const a of [-1, 0, 1]) for (const b of [-1, 0, 1]) if (a || b) add(sel, box(.6, .3, .6), hm, a * x, y, b * z, false); }
 
 /* ---------- the giant timeline underneath ---------- */
 const floor = new THREE.Group(); scene.add(floor);
@@ -369,7 +369,7 @@ function measure() {
   mobile = mobileQ.matches; vw = innerWidth; vh = S.top.el.querySelector('.pin').offsetHeight; pageH = 0;
   secs.forEach((s) => { s.top = s.el.offsetTop; s.h = s.el.offsetHeight; pageH = s.top + s.h - vh; });
   secs.forEach((s) => { s.link.style.flex = String(s.h); });
-  const ch = canvas.clientHeight; dpr = Math.min(devicePixelRatio || 1, mobile ? 1.6 : 1.75) * quality;
+  const ch = canvas.clientHeight; dpr = Math.min(devicePixelRatio || 1, 1.5) * quality;
   renderer.setPixelRatio(dpr); renderer.setSize(vw, ch, false);
   target.setSize(Math.round(vw * dpr), Math.round(ch * dpr)); post.uniforms.res.value.set(vw * dpr, ch * dpr);
   camera.aspect = vw / ch; camera.fov = camera.aspect < 1 ? 46 : 32;
@@ -471,7 +471,7 @@ function frame(now) {
   const A = secs[a0], B = secs[Math.min(secs.length - 1, a0 + 1)], f = A === B ? 0 : ease(clamp01((sy - (A.top + A.h - vh)) / vh)), swoop = Math.sin(f * Math.PI);
   const angA = A.ang + A.drift * (A.p - .5), angB = B.ang - B.drift * .5;
   mouse.sx = lerp(mouse.sx, mouse.x, k(.05)); mouse.sy = lerp(mouse.sy, mouse.y, k(.05));
-  const portrait = camera.aspect < 1, far = portrait ? 1.42 / Math.max(.42, Math.min(.75, camera.aspect)) * .5 : Math.max(1, 1.5 / camera.aspect);
+  const portrait = camera.aspect < 1, far = portrait ? 1.42 / Math.max(.42, Math.min(.75, camera.aspect)) * .5 : Math.max(1, 1.75 / camera.aspect);
   const s = live ? k(.12) : k(.035);
   cur.ang = lerp(cur.ang, lerp(angA, angB, f) + mouse.sx * .12, s); cur.elv = lerp(cur.elv, lerp(A.elv, B.elv, f) + swoop * .1 + mouse.sy * .05, s);
   cur.dist = lerp(cur.dist, (lerp(A.dist, B.dist, f) + swoop * 7) * far, s); cur.look.lerp(tmp.copy(A.look).lerp(B.look, f), s);
@@ -505,6 +505,30 @@ function frame(now) {
   renderer.setRenderTarget(null); renderer.render(postScene, postCam);
 }
 const SC_X = [-12.2, 0, 12.2];
+
+/* ---------- merge static meshes: hundreds of draw calls become a few dozen, which integrated GPUs need ---------- */
+const bakedM = mat(0xffffff, { vertexColors: true });
+function bake(group, skip = []) {
+  group.updateMatrixWorld(true);
+  const inv = group.matrixWorld.clone().invert(), buckets = new Map(), c = new THREE.Color(), m4 = new THREE.Matrix4();
+  (function walk(o) {
+    if (skip.includes(o)) return;
+    [...o.children].forEach(walk);
+    const m = o.material;
+    if (!o.isMesh || o.isInstancedMesh || m.map || m.transparent || (m.isMeshStandardMaterial && m.roughness !== .85)) return;
+    const std = m.isMeshStandardMaterial, key = std ? bakedM : m, b = buckets.get(key) || { pos: [], col: [] };
+    const g = (o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone()).applyMatrix4(m4.multiplyMatrices(inv, o.matrixWorld)), p = g.attributes.position, vc = m.vertexColors && g.attributes.color;
+    for (let i = 0; i < p.count; i++) { b.pos.push(p.getX(i), p.getY(i), p.getZ(i)); if (std) { c.copy(m.color); if (vc) c.fromBufferAttribute(vc, i); b.col.push(c.r, c.g, c.b); } }
+    buckets.set(key, b); o.removeFromParent();
+  })(group);
+  buckets.forEach((b, m) => {
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(b.pos, 3)); if (b.col.length) g.setAttribute('color', new THREE.Float32BufferAttribute(b.col, 3));
+    g.computeVertexNormals(); add(group, g, m, 0, 0, 0, m === bakedM);
+  });
+}
+bake(gLand); bake(sails); bake(boat); wagons.forEach((g) => bake(g)); folk.forEach((f) => bake(f.g)); clouds.forEach((g) => bake(g)); bake(balloon);
+bake(gTown, [sails, boat, beam, ...wagons, ...folk.map((f) => f.g)]);
+bake(sel);
 
 /* ---------- start ---------- */
 boot.to(45, 'Loading fonts');
