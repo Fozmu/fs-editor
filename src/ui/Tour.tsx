@@ -27,11 +27,11 @@ const STEPS: Step[] = [
     ),
   },
   {
-    target: '.left .tabs',
-    title: '2 · Titles & effects',
+    target: '.rail',
+    title: '2 · Text, transitions, looks & effects',
     body: (
       <>
-        <b>Titles</b> has ready-made text styles. <b>Effects</b> has color looks, transitions and quick effects — select a clip, then click one to apply it.
+        This rail switches the library: <b>Text</b> styles, <b>Transitions</b>, color <b>Looks</b> and quick <b>Effects</b>. Select a clip, then click a tile to apply it. Click the open page again to fold the panel away.
       </>
     ),
   },
@@ -64,15 +64,15 @@ const STEPS: Step[] = [
   },
   {
     target: '.right',
-    title: '6 · Effect Controls',
+    title: '6 · Edit clip',
     body: (
       <>
-        Everything about the selected clip: position, scale, rotation, crop, color, blur, speed, volume, transitions. Click the <b>stopwatch</b> next to a value to animate it with keyframes.
+        Everything about the selected clip, sorted into tabs: <b>Edit</b>, <b>Animate</b>, <b>Color</b>, <b>Effects</b> and <b>Audio</b>. Click the <b>stopwatch</b> next to a value to animate it with keyframes.
       </>
     ),
   },
   {
-    target: '.topbar .btn.primary',
+    target: '.topbar .export-btn',
     title: '7 · Export',
     body: <>When you're happy, hit <b>Export</b> to render an MP4 or WebM video. Your project saves automatically while you work.</>,
   },
@@ -80,7 +80,7 @@ const STEPS: Step[] = [
     title: "You're ready!",
     body: (
       <>
-        Press <kbd>?</kbd> any time to see all keyboard shortcuts. Have fun editing.
+        Can't find something? Press <kbd>{MOD}+P</kbd> and type what you want to do. <kbd>?</kbd> shows all keyboard shortcuts. Have fun editing.
       </>
     ),
   },

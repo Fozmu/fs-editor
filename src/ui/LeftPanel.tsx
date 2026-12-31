@@ -8,31 +8,80 @@ import type { MediaItem, TransitionType } from '../types';
 import { Icon } from './Icon';
 import { addTextPreset, applyToSelection, importFiles, importViaPicker, pickFiles } from './actions';
 import { fmtBytes, useMenu } from './common';
+import { openLib, usePrefs, type LibTab } from './prefs';
 
-type Tab = 'media' | 'titles' | 'effects';
+const PAGES: { id: LibTab; label: string; icon: string; hint: string }[] = [
+  { id: 'media', label: 'Media', icon: 'film', hint: 'Your videos, music and photos' },
+  { id: 'text', label: 'Text', icon: 'text', hint: 'Titles, captions and color mattes' },
+  { id: 'transitions', label: 'Transitions', icon: 'transition', hint: 'Select clips, then click to apply' },
+  { id: 'looks', label: 'Looks', icon: 'palette', hint: 'One-click color for the selected clips' },
+  { id: 'effects', label: 'Effects', icon: 'wand', hint: 'Quick effects for the selected clips' },
+];
+
+/** The vertical icon rail on the far left: one click switches the library page. */
+export function Rail() {
+  const tab = usePrefs((s) => s.libTab);
+  const open = usePrefs((s) => s.libOpen);
+  const labels = usePrefs((s) => s.labels);
+  return (
+    <nav className={'rail' + (labels ? ' labels' : '')} aria-label="Library">
+      {PAGES.map((p) => (
+        <button
+          key={p.id}
+          className={'rail-btn' + (open && tab === p.id ? ' on' : '')}
+          title={`${p.label} — ${p.hint}`}
+          onClick={() => openLib(p.id, true)}
+        >
+          <Icon name={p.icon} size={20} />
+          {labels && <span>{p.label}</span>}
+        </button>
+      ))}
+    </nav>
+  );
+}
 
 export function LeftPanel() {
-  const [tab, setTab] = useState<Tab>('media');
+  const tab = usePrefs((s) => s.libTab);
+  const page = PAGES.find((p) => p.id === tab) ?? PAGES[0];
+  const [q, setQ] = useState('');
+  useEffect(() => setQ(''), [tab]);
   return (
     <div className="panel left">
-      <div className="tabs">
-        <button className={'tab' + (tab === 'media' ? ' on' : '')} onClick={() => setTab('media')}>
-          Project Media
-        </button>
-        <button className={'tab' + (tab === 'titles' ? ' on' : '')} onClick={() => setTab('titles')}>
-          Titles
-        </button>
-        <button className={'tab' + (tab === 'effects' ? ' on' : '')} onClick={() => setTab('effects')}>
-          Effects
+      <div className="panel-head">
+        <div className="panel-title">
+          <b>{page.label}</b>
+          <small>{page.hint}</small>
+        </div>
+        <button className="ibtn sm" title="Hide panel" onClick={() => usePrefs.getState().set({ libOpen: false })}>
+          <Icon name="chevL" size={14} />
         </button>
       </div>
+      {tab !== 'media' && (
+        <div className="panel-search">
+          <Icon name="search" size={14} />
+          <input placeholder={`Search ${page.label.toLowerCase()}…`} value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => e.stopPropagation()} />
+          {q && (
+            <button className="ibtn sm" onClick={() => setQ('')} title="Clear">
+              <Icon name="close" size={12} />
+            </button>
+          )}
+        </div>
+      )}
       <div className="panel-body">
         {tab === 'media' && <MediaBin />}
-        {tab === 'titles' && <Titles />}
-        {tab === 'effects' && <Effects />}
+        {tab === 'text' && <Titles q={q} />}
+        {tab === 'transitions' && <Transitions q={q} />}
+        {tab === 'looks' && <Looks q={q} />}
+        {tab === 'effects' && <QuickEffects q={q} />}
       </div>
     </div>
   );
+}
+
+const match = (q: string, ...s: string[]) => !q || s.some((x) => x.toLowerCase().includes(q.trim().toLowerCase()));
+
+function Empty({ q }: { q: string }) {
+  return <div className="lib-empty">Nothing matches “{q}”.</div>;
 }
 
 function MediaThumb({ m }: { m: MediaItem }) {
@@ -162,7 +211,7 @@ function MediaBin() {
         </div>
       </div>
       {media.length === 0 ? (
-        <div className={'dropzone' + (over ? ' over' : '')}>
+        <div className={'dropzone' + (over ? ' over' : '')} role="button" onClick={importViaPicker}>
           <Icon name="upload" size={28} />
           <div>
             <b>Drop video, audio or images here</b>
@@ -202,12 +251,15 @@ function MediaBin() {
   );
 }
 
-function Titles() {
+function Titles({ q }: { q: string }) {
+  const list = TEXT_PRESETS.map((pr, i) => [pr, i] as const).filter(([pr]) => match(q, pr.name));
+  const gens = match(q, 'color matte', 'adjustment layer', 'black video', 'generators');
+  if (!list.length && !gens) return <Empty q={q} />;
   return (
     <div className="lib-section">
-      <h4>Text presets — click or drag to timeline</h4>
+      {list.length > 0 && <h4>Text styles · click or drag to the timeline</h4>}
       <div className="lib-grid">
-        {TEXT_PRESETS.map((pr, i) => (
+        {list.map(([pr, i]) => (
           <button
             key={pr.name}
             className="lib-item"
@@ -234,8 +286,8 @@ function Titles() {
           </button>
         ))}
       </div>
-      <h4 style={{ marginTop: 16 }}>Generators</h4>
-      <div className="lib-grid">
+      {gens && <h4 style={{ marginTop: 16 }}>Backgrounds &amp; layers</h4>}
+      {gens && <div className="lib-grid">
         <button className="lib-item" draggable onDragStart={(e) => e.dataTransfer.setData('application/x-fs-gen', 'solid')} onClick={() => useStore.getState().addGenerated('solid')}>
           <div className="lib-swatch" style={{ background: '#13d47c' }} />
           Color Matte
@@ -253,45 +305,52 @@ function Titles() {
           <div className="lib-swatch" style={{ background: '#000', border: '1px solid #333' }} />
           Black Video
         </button>
-      </div>
+      </div>}
     </div>
   );
 }
 
-function Effects() {
-  const applyTrans = (type: TransitionType, where: 'in' | 'out' | 'both', textOnly = false) =>
+function useApplyTrans() {
+  return (type: TransitionType, where: 'in' | 'out' | 'both', textOnly = false) =>
     applyToSelection((c) => {
       if (textOnly && c.kind !== 'text') return;
       if (where !== 'out') c.transIn = { type, dur: c.transIn.dur || 0.5 };
       if (where !== 'in') c.transOut = { type: type === 'crossDissolve' ? 'fade' : type, dur: c.transOut.dur || 0.5 };
     }, `${type} transition`);
+}
+
+function Transitions({ q }: { q: string }) {
+  const applyTrans = useApplyTrans();
+  const [where, setWhere] = useState<'both' | 'in' | 'out'>('both');
+  const cats = TRANSITION_CATEGORIES.map((cat) => [cat, TRANSITIONS.filter((t) => t.cat === cat && t.type !== 'none' && match(q, t.name, cat))] as const).filter(
+    ([, l]) => l.length,
+  );
   return (
     <div className="lib-section">
-      <h4>Color looks — applies to selected clips</h4>
-      {LOOK_CATEGORIES.map((cat) => (
-        <div key={cat}>
-          <div className="lib-cat">{cat}</div>
-          <div className="lib-grid">
-            {COLOR_PRESETS.filter((pr) => pr.cat === cat).map((pr) => (
-              <button key={pr.name} className="lib-item" onClick={() => applyToSelection((c) => applyLook(c, pr), `look "${pr.name}"`)}>
-                <div className="lib-swatch" style={{ background: pr.swatch }} />
-                {pr.name}
-              </button>
-            ))}
-          </div>
-        </div>
-      ))}
-      <h4 style={{ marginTop: 16 }}>Transitions — click: in & out · shift: in only · alt: out only</h4>
-      {TRANSITION_CATEGORIES.map((cat) => (
+      <div className="seg" style={{ marginBottom: 10 }} title="Where the transition goes on the selected clips">
+        {(
+          [
+            ['both', 'In & out'],
+            ['in', 'Start only'],
+            ['out', 'End only'],
+          ] as const
+        ).map(([w, l]) => (
+          <button key={w} className={where === w ? 'on' : ''} onClick={() => setWhere(w)}>
+            {l}
+          </button>
+        ))}
+      </div>
+      {!cats.length && <Empty q={q} />}
+      {cats.map(([cat, list]) => (
         <div key={cat}>
           <div className="lib-cat">{cat === 'Text' ? 'Text animations' : cat}</div>
           <div className="lib-grid">
-            {TRANSITIONS.filter((t) => t.cat === cat && t.type !== 'none').map((t) => (
+            {list.map((t) => (
               <button
                 key={t.type}
                 className="lib-item"
-                title={t.textOnly ? 'Text clips only' : undefined}
-                onClick={(e) => applyTrans(t.type, e.shiftKey ? 'in' : e.altKey ? 'out' : 'both', t.textOnly)}
+                title={(t.textOnly ? 'Text clips only. ' : '') + 'Hover to preview, click to apply'}
+                onClick={(e) => applyTrans(t.type, e.shiftKey ? 'in' : e.altKey ? 'out' : where, t.textOnly)}
               >
                 <div className="lib-swatch trans-swatch">
                   <span className={'trans-demo t-' + t.type}>{cat === 'Text' ? 'Aa' : ''}</span>
@@ -302,42 +361,73 @@ function Effects() {
           </div>
         </div>
       ))}
-      <h4 style={{ marginTop: 16 }}>Quick effects</h4>
+    </div>
+  );
+}
+
+function Looks({ q }: { q: string }) {
+  const cats = LOOK_CATEGORIES.map((cat) => [cat, COLOR_PRESETS.filter((pr) => pr.cat === cat && match(q, pr.name, cat))] as const).filter(([, l]) => l.length);
+  return (
+    <div className="lib-section">
+      {!cats.length && <Empty q={q} />}
+      {cats.map(([cat, list]) => (
+        <div key={cat}>
+          <div className="lib-cat">{cat}</div>
+          <div className="lib-grid">
+            {list.map((pr) => (
+              <button key={pr.name} className="lib-item" onClick={() => applyToSelection((c) => applyLook(c, pr), `look "${pr.name}"`)}>
+                <div className="lib-swatch" style={{ background: pr.swatch }} />
+                {pr.name}
+              </button>
+            ))}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function QuickEffects({ q }: { q: string }) {
+  const list = [
+    { n: 'Gaussian Blur', p: { blur: 12 } },
+    { n: 'Vignette', p: { vignette: 55 } },
+    { n: 'Drop Shadow', p: { shadow: 30 } },
+    { n: 'Rounded', p: { radius: 48 } },
+    { n: 'Picture in Picture', pip: true },
+    { n: 'Ken Burns', kb: true },
+  ].filter((fx) => match(q, fx.n));
+  if (!list.length) return <Empty q={q} />;
+  return (
+    <div className="lib-section">
+      <h4>Click to add to the selected clips</h4>
       <div className="lib-grid">
-        {[
-          { n: 'Gaussian Blur', p: { blur: 12 } },
-          { n: 'Vignette', p: { vignette: 55 } },
-          { n: 'Drop Shadow', p: { shadow: 30 } },
-          { n: 'Rounded', p: { radius: 48 } },
-          { n: 'Picture in Picture', pip: true },
-          { n: 'Ken Burns', kb: true },
-        ].map((fx) => (
-          <button
-            key={fx.n}
-            className="lib-item"
-            onClick={() =>
-              applyToSelection((c) => {
-                if (fx.kb) {
-                  c.keys.scale = [
-                    { t: 0, v: 100, ease: 'linear' },
-                    { t: c.dur, v: 118, ease: 'linear' },
-                  ];
-                  c.keys.x = [
-                    { t: 0, v: -30, ease: 'linear' },
-                    { t: c.dur, v: 30, ease: 'linear' },
-                  ];
-                } else if (fx.pip) {
-                  Object.assign(c.props, pipProps(useStore.getState().project, c, 'tr', 35), { radius: 24, border: 6, shadow: 20 });
-                  c.borderColor ??= '#ffffff';
-                } else Object.assign(c.props, fx.p);
-              }, fx.n)
-            }
-          >
-            <div className="lib-swatch" style={{ background: '#2a2c31' }}>
-              <Icon name="wand" size={14} />
-            </div>
-            {fx.n}
-          </button>
+        {list.map((fx) => (
+        <button
+          key={fx.n}
+          className="lib-item"
+          onClick={() =>
+            applyToSelection((c) => {
+              if (fx.kb) {
+                c.keys.scale = [
+                  { t: 0, v: 100, ease: 'linear' },
+                  { t: c.dur, v: 118, ease: 'linear' },
+                ];
+                c.keys.x = [
+                  { t: 0, v: -30, ease: 'linear' },
+                  { t: c.dur, v: 30, ease: 'linear' },
+                ];
+              } else if (fx.pip) {
+                Object.assign(c.props, pipProps(useStore.getState().project, c, 'tr', 35), { radius: 24, border: 6, shadow: 20 });
+                c.borderColor ??= '#ffffff';
+              } else Object.assign(c.props, fx.p);
+            }, fx.n)
+          }
+        >
+          <div className="lib-swatch" style={{ background: 'var(--bg3)' }}>
+            <Icon name="wand" size={14} />
+          </div>
+          {fx.n}
+        </button>
         ))}
       </div>
     </div>

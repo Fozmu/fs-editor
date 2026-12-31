@@ -52,6 +52,18 @@ const P: Record<string, string> = {
   inPt: 'M6 4h2v16H6zm4 0h8v2h-6v12h6v2h-8z',
   outPt: 'M16 4h2v16h-2zM6 4h8v16H6v-2h6V6H6z',
   sparkle: 'M12 2l2.4 7.6L22 12l-7.6 2.4L12 22l-2.4-7.6L2 12l7.6-2.4z',
+  search: 'M10 3a7 7 0 0 1 5.6 11.2l5.6 5.4-1.4 1.4-5.5-5.5A7 7 0 1 1 10 3zm0 2a5 5 0 1 0 0 10 5 5 0 0 0 0-10z',
+  transition: 'M3 5h8v14H3zm2 2v10h4V7zm8-2h8v14h-8zm2 2v10h4V7zM9.5 11h5v2h-5z',
+  palette: 'M12 2a10 10 0 0 0 0 20c1.4 0 2-1 2-2 0-.6-.3-1-.6-1.4-.3-.4-.5-.8-.5-1.3 0-1 .8-1.8 1.8-1.8H17a5 5 0 0 0 5-5C22 5.8 17.5 2 12 2zM6.5 13a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3zm3-4a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3zm5 0a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3zm3 4a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3z',
+  panelL: 'M3 4h18v16H3zm2 2v12h4V6zm6 0v12h8V6z',
+  panelR: 'M3 4h18v16H3zm2 2v12h8V6zm10 0v12h4V6z',
+  panelB: 'M3 4h18v16H3zm2 2v6h14V6zm0 8v4h14v-4z',
+  command: 'M7 3a4 4 0 0 1 4 4v2h2V7a4 4 0 1 1 4 4h-2v2h2a4 4 0 1 1-4 4v-2h-2v2a4 4 0 1 1-4-4h2v-2H7a4 4 0 0 1 0-8zm0 2a2 2 0 0 0 0 4h2V7a2 2 0 0 0-2-2zm10 0a2 2 0 0 0-2 2v2h2a2 2 0 0 0 0-4zm-6 6v2h2v-2zm-4 4a2 2 0 1 0 2 2v-2zm8 0v2a2 2 0 1 0 2-2z',
+  help: 'M12 2a10 10 0 1 1 0 20 10 10 0 0 1 0-20zm-1 14v2h2v-2zm1-10a4 4 0 0 0-4 4h2a2 2 0 1 1 3 1.7c-1.2.7-2 1.6-2 3.3h2c0-.9.4-1.3 1-1.7A4 4 0 0 0 12 6z',
+  sliders: 'M4 6h9v2H4zm13 0h3v2h-3zm-3-2h2v6h-2zM4 16h3v2H4zm7 0h9v2h-9zm-3-2h2v6H8zM4 11h13v2H4zm16 0v2h-1v-2z',
+  move: 'M12 2l4 4h-3v5h5V8l4 4-4 4v-3h-5v5h3l-4 4-4-4h3v-5H6v3l-4-4 4-4v3h5V6H8z',
+  speaker: 'M3 9h4l5-4v14l-5-4H3zm13.5 3A4.5 4.5 0 0 0 14 8v8a4.5 4.5 0 0 0 2.5-4z',
+  dot: 'M12 8a4 4 0 1 1 0 8 4 4 0 0 1 0-8z',
 };
 
 export function Icon({ name, size = 16, className }: { name: keyof typeof P | string; size?: number; className?: string }) {

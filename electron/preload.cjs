@@ -1,10 +1,11 @@
 // Exposes a narrow, typed bridge (see src/desktop.ts) to the renderer.
-const { contextBridge, ipcRenderer, webUtils } = require('electron');
+const { contextBridge, ipcRenderer, webFrame, webUtils } = require('electron');
 
 const invoke = (ch) => (...args) => ipcRenderer.invoke(ch, ...args);
 
 contextBridge.exposeInMainWorld('fsDesktop', {
   info: invoke('app:info'),
+  setZoom: (f) => webFrame.setZoomFactor(Math.max(0.6, Math.min(2, Number(f) || 1))),
   openMediaDialog: invoke('dialog:openMedia'),
   openProjectDialog: invoke('dialog:openProject'),
   readProject: invoke('project:read'),

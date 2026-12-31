@@ -189,7 +189,12 @@ function buildMenu() {
     },
     {
       label: 'View',
-      submenu: [{ role: 'togglefullscreen' }, { role: 'resetZoom' }, { role: 'zoomIn' }, { role: 'zoomOut' }, { type: 'separator' }, { role: 'reload' }, { role: 'toggleDevTools' }],
+      submenu: [
+        { label: 'Search Actions…', accelerator: 'CmdOrCtrl+P', ...noAccel, click: cmd('palette') },
+        { label: 'Appearance & Preferences…', click: cmd('prefs') },
+        { type: 'separator' },
+        { role: 'togglefullscreen' }, { role: 'resetZoom' }, { role: 'zoomIn' }, { role: 'zoomOut' }, { type: 'separator' }, { role: 'reload' }, { role: 'toggleDevTools' },
+      ],
     },
     {
       label: 'Help',

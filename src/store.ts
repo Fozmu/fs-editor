@@ -42,7 +42,7 @@ interface State {
   tool: Tool;
   snapping: boolean;
   clipboard: Clip[];
-  dialog: null | 'export' | 'settings' | 'projects' | 'shortcuts' | 'tour' | 'whatsnew' | 'bgremove' | 'vcam';
+  dialog: null | 'export' | 'settings' | 'projects' | 'shortcuts' | 'tour' | 'whatsnew' | 'bgremove' | 'vcam' | 'palette' | 'prefs';
   /** Image the Remove Background dialog works on; with clipId the cutout replaces that clip's media. */
   bgTarget: { mediaId: string; clipId?: string } | null;
   toasts: Toast[];

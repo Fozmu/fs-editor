@@ -1,6 +1,8 @@
 /** Bridge to the Electron shell (undefined in the web build). See electron/preload.cjs. */
 export interface DesktopBridge {
   info(): Promise<{ version: string; platform: string; packaged: boolean }>;
+  /** UI zoom factor (1 = 100%). Missing on builds before 1.3.1. */
+  setZoom?(factor: number): void;
   openMediaDialog(multi?: boolean): Promise<{ path: string; name: string; size: number }[]>;
   openProjectDialog(): Promise<{ path: string; text: string } | null>;
   readProject(path: string): Promise<{ path: string; text: string }>;

@@ -10,6 +10,7 @@ import type { Project } from '../types';
 import { Icon } from './Icon';
 import { downloadBlob } from './actions';
 import { MOD, Modal } from './common';
+import { ACCENTS, usePrefs, type Accent, type Density, type Theme } from './prefs';
 import { BgRemoveDialog } from './BgRemoveDialog';
 import { VcamDialog } from './VcamDialog';
 
@@ -22,6 +23,7 @@ export function Dialogs() {
   if (dialog === 'shortcuts') return <ShortcutsDialog onClose={close} />;
   if (dialog === 'bgremove') return <BgRemoveDialog onClose={close} />;
   if (dialog === 'vcam') return <VcamDialog onClose={close} />;
+  if (dialog === 'prefs') return <PrefsDialog onClose={close} />;
   return null;
 }
 
@@ -408,8 +410,101 @@ export const SHORTCUTS: [string, string][] = [
   [MOD + '+S', 'Save'],
   ['Alt + drag', 'Duplicate clips while moving'],
   [MOD + ' + scroll', 'Zoom timeline at cursor'],
+  ['Shift + drag', 'Cut out a time range (then copy, delete or open as new video)'],
+  [MOD + '+Shift+N', 'Open selected clips as a new video'],
+  [MOD + '+P  or  /', 'Search all actions'],
+  [MOD + '+B', 'Show / hide library'],
+  [MOD + '+J', 'Show / hide clip settings'],
+  ['F', 'Focus mode (hide side panels)'],
   ['?', 'This list'],
 ];
+
+function PrefsDialog({ onClose }: { onClose: () => void }) {
+  const p = usePrefs();
+  return (
+    <Modal
+      title="Appearance & Preferences"
+      onClose={onClose}
+      footer={
+        <>
+          <button className="btn ghost" onClick={() => p.reset()}>
+            Reset to defaults
+          </button>
+          <span className="spacer" />
+          <button className="btn primary" onClick={onClose}>
+            Done
+          </button>
+        </>
+      }
+    >
+      <div className="pref">
+        <div className="pref-l">
+          <b>Theme</b>
+          <small>Light is easier in bright rooms, Midnight is darkest.</small>
+        </div>
+        <div className="seg">
+          {(['light', 'dark', 'midnight'] as Theme[]).map((t) => (
+            <button key={t} className={p.theme === t ? 'on' : ''} onClick={() => p.set({ theme: t })}>
+              {t[0].toUpperCase() + t.slice(1)}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="pref">
+        <div className="pref-l">
+          <b>Accent color</b>
+          <small>Buttons, selection and highlights.</small>
+        </div>
+        <div className="accent-row">
+          {(Object.keys(ACCENTS) as Accent[]).map((a) => (
+            <button
+              key={a}
+              className={'accent-sw' + (p.accent === a ? ' on' : '')}
+              style={{ background: ACCENTS[a].c }}
+              title={ACCENTS[a].name}
+              onClick={() => p.set({ accent: a })}
+            />
+          ))}
+        </div>
+      </div>
+      <div className="pref">
+        <div className="pref-l">
+          <b>Spacing</b>
+          <small>Comfortable gives everything more room; Compact fits more on screen.</small>
+        </div>
+        <div className="seg">
+          {(['comfortable', 'compact'] as Density[]).map((d) => (
+            <button key={d} className={p.density === d ? 'on' : ''} onClick={() => p.set({ density: d })}>
+              {d[0].toUpperCase() + d.slice(1)}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="pref">
+        <div className="pref-l">
+          <b>Interface size</b>
+          <small>{desktop ? 'Makes all text and buttons bigger or smaller.' : `In the browser, use ${MOD} + / ${MOD} − to zoom.`}</small>
+        </div>
+        <div className="seg">
+          {[90, 100, 110, 125].map((z) => (
+            <button key={z} disabled={!desktop} className={p.scale === z ? 'on' : ''} onClick={() => p.set({ scale: z })}>
+              {z}%
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="pref">
+        <div className="pref-l">
+          <b>Button labels</b>
+          <small>Show names under the icons on the left and in the timeline toolbar.</small>
+        </div>
+        <label className="check">
+          <input type="checkbox" checked={p.labels} onChange={(e) => p.set({ labels: e.target.checked })} /> Show labels
+        </label>
+      </div>
+    </Modal>
+  );
+}
 
 function ShortcutsDialog({ onClose }: { onClose: () => void }) {
   return (

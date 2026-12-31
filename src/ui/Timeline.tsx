@@ -9,6 +9,7 @@ import {
   EPS,
   makeClip,
   maxDurFor,
+  formatShort,
   projectDuration,
   snapFrame,
   snapPoints,
@@ -21,6 +22,9 @@ import { Icon } from './Icon';
 import { KIND_COLOR } from './Inspector';
 import { addTextPreset, importFiles } from './actions';
 import { MOD, useMenu, type MenuItem } from './common';
+import { VideoTabs } from './VideoTabs';
+import { newVideoFromSelection } from '../engine/sequences';
+import { usePrefs } from './prefs';
 
 const RULER_H = 28;
 const DIVIDER_H = 4;
@@ -146,6 +150,11 @@ export function Timeline() {
       return;
     }
     const clipEl = target.closest('[data-clip]') as HTMLElement | null;
+    // 1.3.1: Shift + drag picks a time range and cuts it out right away (Shift + click still adds a clip to the selection).
+    if (e.shiftKey && st.tool === 'select' && !target.closest('[data-edge]') && !target.closest('[data-kf]')) {
+      startRangeCut(e, clipEl?.dataset.clip);
+      return;
+    }
     if (!clipEl) {
       startMarquee(e);
       return;
@@ -247,6 +256,77 @@ export function Timeline() {
       window.removeEventListener('pointerup', up);
       if (moved) useStore.getState().endGesture();
       else useStore.getState().setPlayhead(clip.start + t0);
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
+  };
+
+  /** Shift + drag: select a time range over the tracks you sweep, split clips at both edges and select the pieces
+   * inside, ready to copy, delete, move or open as a new video. A plain Shift + click toggles the clicked clip. */
+  const startRangeCut = (e: React.PointerEvent, clickedId?: string) => {
+    const r = contentRef.current!.getBoundingClientRect();
+    const x0 = e.clientX - r.left;
+    const y0 = e.clientY - r.top;
+    let moved = false;
+    let last = { x1: x0, y1: y0 };
+    const range = (x1: number, y1: number) => {
+      const st2 = useStore.getState();
+      const fps = st2.project.fps;
+      const t0 = snapFrame(Math.max(0, Math.min(x0, x1) / st2.zoom), fps);
+      const t1 = snapFrame(Math.max(x0, x1) / st2.zoom, fps);
+      const ya = Math.min(y0, y1);
+      const yb = Math.max(y0, y1, ya + 1);
+      const hit = lanes.filter((l): l is Extract<Lane, { kind: 'track' }> => l.kind === 'track' && l.top < yb && l.top + l.h > ya && !l.track.locked);
+      return { t0, t1, hit };
+    };
+    const move = (ev: PointerEvent) => {
+      const rr = contentRef.current!.getBoundingClientRect();
+      const x1 = ev.clientX - rr.left;
+      const y1 = ev.clientY - rr.top;
+      if (!moved && Math.abs(x1 - x0) < 5) return;
+      moved = true;
+      last = { x1, y1 };
+      const { t0, t1, hit } = range(x1, y1);
+      const z = useStore.getState().zoom;
+      const top = hit.length ? hit[0].top : Math.min(y0, y1);
+      const bot = hit.length ? hit[hit.length - 1].top + hit[hit.length - 1].h : Math.max(y0, y1);
+      setMarquee({ x0: t0 * z, y0: top, x1: t1 * z, y1: bot });
+    };
+    const up = () => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+      setMarquee(null);
+      const st = useStore.getState();
+      if (!moved) {
+        if (clickedId) st.toggleSelect(clickedId);
+        return;
+      }
+      const { t0, t1, hit } = range(last.x1, last.y1);
+      if (t1 - t0 < 1 / st.project.fps || !hit.length) return;
+      const tracks = new Set(hit.map((l) => l.track.id));
+      const inside: string[] = [];
+      st.edit((d) => {
+        const add: Clip[] = [];
+        for (const c of d.clips) {
+          if (!tracks.has(c.trackId) || c.start >= t1 || clipEnd(c) <= t0) continue;
+          let mid = c;
+          if (c.start < t0 - EPS) {
+            const right = splitClip(c, t0);
+            if (right) {
+              add.push(right);
+              mid = right;
+            }
+          }
+          if (clipEnd(mid) > t1 + EPS) {
+            const tail = splitClip(mid, t1);
+            if (tail) add.push(tail);
+          }
+          inside.push(mid.id);
+        }
+        d.clips.push(...add);
+      });
+      st.select(inside);
+      if (inside.length) st.toast(`Cut out ${formatShort(t1 - t0)} (${inside.length} clip${inside.length > 1 ? 's' : ''}). ${MOD}+C to copy, Del to remove, right-click for more.`);
     };
     window.addEventListener('pointermove', move);
     window.addEventListener('pointerup', up);
@@ -517,6 +597,8 @@ export function Timeline() {
         { label: 'Duplicate', keys: `${MOD}+D`, action: () => st.duplicate() },
         { label: 'Paste at playhead', keys: `${MOD}+V`, disabled: !st.clipboard.length, action: () => st.paste() },
         { sep: true },
+        { label: useStore.getState().selection.length > 1 ? 'Open selection as new video' : 'Open in new video', icon: 'film', keys: `${MOD}+Shift+N`, action: newVideoFromSelection },
+        { sep: true },
       ];
       if (c.kind === 'video' || c.kind === 'image') items.push({ label: 'Virtual cameras…', icon: 'camera', action: () => st.set({ dialog: 'vcam' }) });
       if (c.kind === 'image') items.push({ label: 'Remove background…', icon: 'wand', action: () => st.set({ dialog: 'bgremove', bgTarget: { mediaId: c.mediaId!, clipId: id } }) });
@@ -639,6 +721,7 @@ export function Timeline() {
 
   return (
     <div className="panel timeline">
+      <VideoTabs />
       <TimelineToolbar viewW={viewW} />
       <div className="tl-main">
         <div className="tl-heads" style={{ display: 'flex', flexDirection: 'column' }}>
@@ -727,49 +810,48 @@ function TimelineToolbar({ viewW }: { viewW: number }) {
   const tool = useStore((s) => s.tool);
   const snapping = useStore((s) => s.snapping);
   const zoom = useStore((s) => s.zoom);
-  const canUndo = useStore((s) => s.past.length > 0);
-  const canRedo = useStore((s) => s.future.length > 0);
   const hasSel = useStore((s) => s.selection.length > 0);
   const st = useStore.getState;
   const fit = () => {
     const d = projectDuration(st().project);
     st().set({ zoom: Math.min(800, Math.max(1, (viewW - 40) / Math.max(d, 1))) });
   };
-  const tools: { id: typeof tool; icon: string; tip: string }[] = [
-    { id: 'select', icon: 'cursor', tip: 'Selection tool (V)' },
-    { id: 'razor', icon: 'razor', tip: 'Razor tool (C) — click to cut, Shift+click cuts all tracks' },
-    { id: 'ripple', icon: 'ripple', tip: 'Ripple edit tool (B) — trims shift later clips' },
-    { id: 'slip', icon: 'split', tip: 'Slip tool (Y) — change source in/out without moving clip' },
+  const labels = usePrefs((s) => s.labels);
+  const cls = (on = false) => (labels ? 'lbtn' : 'ibtn') + (on ? ' on' : '');
+  const tools: { id: typeof tool; icon: string; tip: string; label: string }[] = [
+    { id: 'select', icon: 'cursor', label: 'Select', tip: 'Selection tool (V). Shift + drag cuts out a range' },
+    { id: 'razor', icon: 'razor', label: 'Cut', tip: 'Razor tool (C) — click to cut, Shift+click cuts all tracks' },
+    { id: 'ripple', icon: 'ripple', label: 'Ripple', tip: 'Ripple edit tool (B) — trims shift later clips' },
+    { id: 'slip', icon: 'split', label: 'Slip', tip: 'Slip tool (Y) — change source in/out without moving clip' },
   ];
   return (
     <div className="tl-toolbar">
       {tools.map((t) => (
-        <button key={t.id} className={'ibtn' + (tool === t.id ? ' on' : '')} title={t.tip} onClick={() => st().set({ tool: t.id })}>
+        <button key={t.id} className={cls(tool === t.id)} title={t.tip} onClick={() => st().set({ tool: t.id })}>
           <Icon name={t.icon} />
+          {labels && <span>{t.label}</span>}
         </button>
       ))}
       <span className="sep" />
-      <button className={'ibtn' + (snapping ? ' on' : '')} title="Snapping (N)" onClick={() => st().set({ snapping: !snapping })}>
+      <button className={cls(snapping)} title="Snapping (N)" onClick={() => st().set({ snapping: !snapping })}>
         <Icon name="magnet" />
+        {labels && <span>Snap</span>}
       </button>
-      <button className="ibtn" title="Split at playhead (S)" onClick={() => st().splitAtPlayhead()}>
+      <button className={cls()} title="Split at playhead (S)" onClick={() => st().splitAtPlayhead()}>
         <Icon name="split" />
+        {labels && <span>Split</span>}
       </button>
-      <button className="ibtn" title="Delete (Del)" disabled={!hasSel} onClick={() => st().deleteSelected()}>
+      <button className={cls()} title="Delete (Del)" disabled={!hasSel} onClick={() => st().deleteSelected()}>
         <Icon name="trash" />
+        {labels && <span>Delete</span>}
       </button>
-      <button className="ibtn" title="Ripple delete (Shift+Del)" disabled={!hasSel} onClick={() => st().deleteSelected(true)}>
+      <button className={cls()} title="Ripple delete (Shift+Del)" disabled={!hasSel} onClick={() => st().deleteSelected(true)}>
         <Icon name="ripple" />
+        {labels && <span>Close gap</span>}
       </button>
-      <button className="ibtn" title="Add marker (M)" onClick={() => st().addMarker()}>
+      <button className={cls()} title="Add marker (M)" onClick={() => st().addMarker()}>
         <Icon name="marker" />
-      </button>
-      <span className="sep" />
-      <button className="ibtn" title={`Undo (${MOD}+Z)`} disabled={!canUndo} onClick={() => st().undo()}>
-        <Icon name="undo" />
-      </button>
-      <button className="ibtn" title={`Redo (${MOD}+Shift+Z)`} disabled={!canRedo} onClick={() => st().redo()}>
-        <Icon name="redo" />
+        {labels && <span>Marker</span>}
       </button>
       <span className="sep" />
       <button className="btn sm ghost" onClick={() => st().addTrack('video')}>

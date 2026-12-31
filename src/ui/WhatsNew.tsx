@@ -1,9 +1,10 @@
 import { useEffect } from 'react';
 import { useStore } from '../store';
 import { Icon } from './Icon';
+import { MOD } from './common';
 
 /** Bump when there is a new announcement; each id is shown once per device. */
-const SEEN_KEY = 'fs-whatsnew-1.3.0';
+const SEEN_KEY = 'fs-whatsnew-1.3.1';
 
 export function shouldShowWhatsNew() {
   try {
@@ -47,59 +48,66 @@ export function WhatsNew() {
       <div className="tour-dim" onClick={close} />
       <div className="tour-card whatsnew">
         <div className="wn-tag">New</div>
-        <div className="tour-title">What's new in F.S. Editor 1.3</div>
+        <div className="tour-title">F.S. Editor 1.3.1: a fresh, easier editor</div>
         <div className="wn-feature">
           <span className="wn-ico">
-            <Icon name="wand" size={18} />
+            <Icon name="panelL" size={18} />
           </span>
           <div>
-            <b>Remove background</b>
+            <b>New layout</b>
             <p>
-              Select a photo and hit <b>Remove background…</b> in Effect Controls (or right-click it in Project Media). The subject is cut out on your device in a
-              few seconds; tune the edge, then apply. <b>Restore original</b> brings the photo back.
+              The library now lives on a rail at the left: <b>Media</b>, <b>Text</b>, <b>Transitions</b>, <b>Looks</b> and <b>Effects</b>, each with its own search. Clip settings are sorted into tabs (<b>Edit</b>, <b>Animate</b>, <b>Color</b>, <b>Effects</b>, <b>Audio</b>). Hide either side with the buttons up top, or press <kbd>F</kbd> for focus mode.
             </p>
           </div>
         </div>
         <div className="wn-feature">
           <span className="wn-ico">
-            <Icon name="camera" size={18} />
+            <Icon name="film" size={18} />
           </span>
           <div>
-            <b>Virtual cameras</b>
+            <b>Several videos in one project</b>
             <p>
-              One camera, many angles. Select a video and open <b>Virtual cameras…</b> under <b>Camera Angle</b>: it cuts between wide, medium, close-up, side and
-              tilted framings every few seconds, on the beat of your music or at your markers. Or click one angle to reframe a single clip.
+              Select clips and right-click <b>Open in new video</b> (or <kbd>{MOD}+Shift+N</kbd>). They open in a new tab above the timeline, starting at 0:00, and the original stays as it was. Media is shared by every video.
             </p>
           </div>
         </div>
         <div className="wn-feature">
           <span className="wn-ico">
-            <Icon name="adjust" size={18} />
+            <Icon name="razor" size={18} />
           </span>
           <div>
-            <b>57 color looks + color grading</b>
+            <b>Shift + drag to cut out a range</b>
             <p>
-              Cinematic, film, mood, stylized and black &amp; white looks in <b>Effects</b>. New <b>Color Grading</b> and <b>Stylize</b> controls: exposure,
-              vibrance, shadows/highlights, split toning, color pop, duotone, glow, sharpen, RGB split, film grain, VHS scanlines and posterize.
+              Hold <b>Shift</b> and drag across the timeline. The clips are cut at both edges straight away and the part in between is selected, ready to copy, delete, move or open as a new video.
             </p>
           </div>
         </div>
         <div className="wn-feature">
           <span className="wn-ico">
-            <Icon name="sparkle" size={18} />
+            <Icon name="search" size={18} />
           </span>
           <div>
-            <b>48 transitions &amp; text animations</b>
+            <b>Search any action</b>
             <p>
-              Whip pans, zoom blur, swirl, flips, bounce, elastic pop, shake, clock wipe, barn doors, blinds, diamond, glitch, pixelate, light leak, plus text
-              animations like word-by-word, rise, tracking and neon flicker. Hover a tile in <b>Effects</b> to preview it; 14 new animated titles in <b>Titles</b>.
+              Press <kbd>{MOD}+P</kbd> or <kbd>/</kbd> and type what you want: “split”, “fade”, “vertical”, a look name. Enter runs it.
+            </p>
+          </div>
+        </div>
+        <div className="wn-feature">
+          <span className="wn-ico">
+            <Icon name="sliders" size={18} />
+          </span>
+          <div>
+            <b>Make it yours</b>
+            <p>
+              <b>Appearance &amp; preferences</b> (sliders icon, top right): light, dark or midnight theme, six accent colors, comfortable or compact spacing, interface size, and labels on every button.
             </p>
           </div>
         </div>
         <div className="tour-foot">
           <span className="spacer" style={{ flex: 1 }} />
           <button className="btn primary sm" onClick={close} autoFocus>
-            Try it
+            Let's go
           </button>
         </div>
       </div>
