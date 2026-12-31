@@ -79,6 +79,12 @@ Every pull request also builds the installer — download it from the workflow r
 
 Press `?` in the app for all keyboard shortcuts.
 
+## Website
+
+`site/` is https://editor.fozmu.com, published by Netlify on every push to `main` (no build step). `world.js` is the three.js scroll scene, `index.html` the text and layout; three.js and the fonts are self-hosted. The download buttons ask GitHub for the newest release, so shipping a new version needs no site change.
+
+Preview: `python3 -m http.server -d site`
+
 ## Structure
 
 ```
