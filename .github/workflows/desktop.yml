@@ -28,6 +28,20 @@ jobs:
       - name: Build installer
         if: ${{ !(github.event_name == 'push' || inputs.publish) }}
         run: npx electron-builder --win --x64 --publish never
+      # Drives the packaged Windows app: layout, pop-out windows, sync, menus and dialogs.
+      - name: Test the Windows app
+        if: ${{ !(github.event_name == 'push' || inputs.publish) }}
+        shell: bash
+        timeout-minutes: 5
+        run: |
+          npm install --no-save --no-audit --no-fund playwright-core@1.56.1
+          node e2e/desktop.mjs "release/win-unpacked/F.S. Editor.exe"
+      - uses: actions/upload-artifact@v4
+        if: ${{ always() && !(github.event_name == 'push' || inputs.publish) }}
+        with:
+          name: windows-screenshots
+          path: e2e/shots
+          if-no-files-found: ignore
       - name: Build and publish release
         if: ${{ github.event_name == 'push' || inputs.publish }}
         shell: bash

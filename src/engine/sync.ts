@@ -23,52 +23,57 @@ export async function popOutVideo(id: string) {
   if (!window.open(url, `fs-${p.id}-${id}`, 'popup,width=1400,height=860')) st.toast('The browser blocked the new window. Allow pop-ups for this page.', 'error');
 }
 
-/** `mine` with everything the other window may have changed; null when my open video no longer exists there. */
-export function mergeRemote(mine: Project, remote: Project): Project | null {
+/** `mine`'s open video on top of everything else from `remote`; null when that video no longer exists there. */
+export function keepMine(mine: Project, remote: Project): Project | null {
   const id = activeSeqId(mine);
-  if (activeSeqId(remote) === id) return remote;
-  if (!remote.sequences?.some((s) => s.id === id)) return null;
+  if (activeSeqId(remote) !== id && !remote.sequences?.some((s) => s.id === id)) return null;
   const media = new Set(remote.media.map((m) => m.id));
   return {
     ...withVideoOpen(remote, id),
-    width: mine.width,
-    height: mine.height,
-    fps: mine.fps,
-    bg: mine.bg,
-    tracks: mine.tracks,
+    ...content(mine),
     clips: mine.clips.filter((c) => !c.mediaId || media.has(c.mediaId)),
-    markers: mine.markers,
-    inPoint: mine.inPoint,
-    outPoint: mine.outPoint,
   };
 }
 
+const content = ({ width, height, fps, bg, tracks, clips, markers, inPoint, outPoint }: Project) => ({ width, height, fps, bg, tracks, clips, markers, inPoint, outPoint });
+
+/** Remote changes arriving within this time of each other (a drag in the other window) are one undo step. */
+const STEP_MS = 600;
+let lastRemote = 0;
+
 function applyRemote(remote: Project) {
   const { project, past, future, gestureBase, selection } = useStore.getState();
-  const next = mergeRemote(project, remote);
+  const same = activeSeqId(remote) === activeSeqId(project);
+  const next = same ? remote : keepMine(project, remote);
   if (!next) {
     if (popout) window.close();
-    return null;
+    return;
   }
-  // Undo steps get the other window's work too, so undoing here never reverts what was done there.
-  const rebase = (l: Project[]) => l.map((p) => mergeRemote(p, remote)).filter((p): p is Project => !!p);
+  // Undo steps get the other window's work too, so undoing here never reverts another video.
+  const rebase = (l: Project[]) => l.map((p) => keepMine(p, remote)).filter((p): p is Project => !!p);
+  const steps = rebase(past);
+  // The same video is open in both windows and was changed over there: that is a step here as well.
+  const changed = same && JSON.stringify(content(remote)) !== JSON.stringify(content(project));
+  if (changed) {
+    const now = Date.now();
+    if (now - lastRemote > STEP_MS) steps.push(project);
+    lastRemote = now;
+  }
   const ids = new Set(next.clips.map((c) => c.id));
   useStore.setState({
     project: next,
-    // Same video open in both windows: the other one's state replaces this one, older steps no longer fit.
-    past: activeSeqId(remote) === activeSeqId(project) ? [] : rebase(past),
-    future: activeSeqId(remote) === activeSeqId(project) ? [] : rebase(future),
-    gestureBase: gestureBase && mergeRemote(gestureBase, remote),
+    past: steps,
+    future: changed ? [] : rebase(future),
+    gestureBase: gestureBase && keepMine(gestureBase, remote),
     selection: selection.filter((x) => ids.has(x)),
   });
   restoreMedia(next.media).catch(() => {});
-  return next;
 }
 
 export function installSync() {
   if (typeof BroadcastChannel === 'undefined') return () => {};
   const ch = new BroadcastChannel('fs-project');
-  let applied: Project | null = null;
+  let applying = false;
   let timer = 0;
   const flush = () => {
     if (!timer) return;
@@ -79,12 +84,11 @@ export function installSync() {
   ch.onmessage = (e: MessageEvent<Project>) => {
     if (e.data?.id !== useStore.getState().project.id) return;
     applying = true;
-    applied = applyRemote(e.data) ?? applied;
+    applyRemote(e.data);
     applying = false;
   };
-  let applying = false;
   const unsub = useStore.subscribe((s, prev) => {
-    if (s.project === prev.project || applying || s.project === applied || s.project.id !== prev.project.id) return;
+    if (s.project === prev.project || applying || s.project.id !== prev.project.id) return;
     if (!timer) timer = window.setTimeout(flush, 80);
   });
   window.addEventListener('pagehide', flush);
