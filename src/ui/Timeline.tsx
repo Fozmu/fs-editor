@@ -23,7 +23,8 @@ import { KIND_COLOR } from './Inspector';
 import { addTextPreset, importFiles } from './actions';
 import { MOD, useMenu, type MenuItem } from './common';
 import { VideoTabs } from './VideoTabs';
-import { newVideoFromSelection } from '../engine/sequences';
+import { popOutVideo } from '../engine/sync';
+import { activeSeqId, newVideoFromSelection } from '../engine/sequences';
 import { usePrefs } from './prefs';
 
 const RULER_H = 28;
@@ -598,6 +599,7 @@ export function Timeline() {
         { label: 'Paste at playhead', keys: `${MOD}+V`, disabled: !st.clipboard.length, action: () => st.paste() },
         { sep: true },
         { label: useStore.getState().selection.length > 1 ? 'Open selection as new video' : 'Open in new video', icon: 'film', keys: `${MOD}+Shift+N`, action: newVideoFromSelection },
+        { label: 'Open in new window', icon: 'popout', action: () => newVideoFromSelection() && popOutVideo(activeSeqId(useStore.getState().project)) },
         { sep: true },
       ];
       if (c.kind === 'video' || c.kind === 'image') items.push({ label: 'Virtual cameras…', icon: 'camera', action: () => st.set({ dialog: 'vcam' }) });

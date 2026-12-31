@@ -7,7 +7,8 @@ import { Icon } from './Icon';
 import { addTextPreset, applyToSelection, importViaPicker } from './actions';
 import { createProject, openProjectDialog, saveProjectFile } from './projectActions';
 import { MOD } from './common';
-import { newVideo, newVideoFromSelection } from '../engine/sequences';
+import { popOutVideo } from '../engine/sync';
+import { activeSeqId, newVideo, newVideoFromSelection } from '../engine/sequences';
 import { openLib, usePrefs } from './prefs';
 
 interface Cmd {
@@ -50,6 +51,7 @@ function buildCommands(): Cmd[] {
         ]
       : []),
     { id: 'nvsel', label: 'Open selection as a new video', group: 'File', icon: 'film', keys: `${MOD}+Shift+N`, words: 'sequence timeline clip separate window tab', run: newVideoFromSelection },
+    { id: 'popout', label: 'Open this video in its own window', group: 'File', icon: 'popout', words: 'pop out separate second monitor', run: () => popOutVideo(activeSeqId(st().project)) },
     { id: 'nv', label: 'New empty video in this project', group: 'File', icon: 'film', words: 'sequence timeline tab', run: () => newVideo() },
     { id: 'seq', label: 'Sequence settings', group: 'File', icon: 'settings', words: 'resolution fps frame rate size vertical 9:16', run: () => st().set({ dialog: 'settings' }) },
 
@@ -74,8 +76,8 @@ function buildCommands(): Cmd[] {
     { id: 'trip', label: 'Ripple edit tool', group: 'Edit', icon: 'ripple', keys: 'B', run: () => st().set({ tool: 'ripple' }) },
     { id: 'tslip', label: 'Slip tool', group: 'Edit', icon: 'split', keys: 'Y', run: () => st().set({ tool: 'slip' }) },
 
-    { id: 'lib', label: 'Show / hide library', group: 'View', icon: 'panelL', keys: `${MOD}+B`, run: () => prefs().set({ libOpen: !prefs().libOpen }) },
-    { id: 'insp', label: 'Show / hide clip settings', group: 'View', icon: 'panelR', keys: `${MOD}+J`, run: () => prefs().set({ inspOpen: !prefs().inspOpen }) },
+    { id: 'lib', label: 'Show / hide library', group: 'View', icon: 'stackTop', keys: `${MOD}+B`, run: () => prefs().set({ libOpen: !prefs().libOpen }) },
+    { id: 'insp', label: 'Show / hide clip settings', group: 'View', icon: 'stackBottom', keys: `${MOD}+J`, run: () => prefs().set({ inspOpen: !prefs().inspOpen }) },
     { id: 'focus', label: 'Focus mode (hide side panels)', group: 'View', icon: 'fit', keys: 'F', words: 'zen fullscreen distraction', run: toggleFocus },
     { id: 'pmedia', label: 'Go to Media', group: 'View', icon: 'film', run: () => openLib('media') },
     { id: 'ptext', label: 'Go to Text', group: 'View', icon: 'text', run: () => openLib('text') },
@@ -86,7 +88,7 @@ function buildCommands(): Cmd[] {
 
     { id: 'keys', label: 'Keyboard shortcuts', group: 'Help', icon: 'keyboard', keys: '?', run: () => st().set({ dialog: 'shortcuts' }) },
     { id: 'tour', label: 'Show the tour', group: 'Help', icon: 'sparkle', words: 'tutorial help', run: () => st().set({ dialog: 'tour' }) },
-    { id: 'new131', label: "What's new in 1.3.1", group: 'Help', icon: 'sparkle', run: () => st().set({ dialog: 'whatsnew' }) },
+    { id: 'new131', label: "What's new in 1.3.2", group: 'Help', icon: 'sparkle', run: () => st().set({ dialog: 'whatsnew' }) },
   ];
   for (const t of TRANSITIONS) {
     if (t.type === 'none') continue;

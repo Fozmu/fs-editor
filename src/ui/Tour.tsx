@@ -31,7 +31,7 @@ const STEPS: Step[] = [
     title: '2 · Text, transitions, looks & effects',
     body: (
       <>
-        This rail switches the library: <b>Text</b> styles, <b>Transitions</b>, color <b>Looks</b> and quick <b>Effects</b>. Select a clip, then click a tile to apply it. Click the open page again to fold the panel away.
+        These tabs switch the library: <b>Text</b> styles, <b>Transitions</b>, color <b>Looks</b> and quick <b>Effects</b>. Select a clip, then click a tile to apply it.
       </>
     ),
   },

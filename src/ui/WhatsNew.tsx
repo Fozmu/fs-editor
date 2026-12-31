@@ -4,7 +4,7 @@ import { Icon } from './Icon';
 import { MOD } from './common';
 
 /** Bump when there is a new announcement; each id is shown once per device. */
-const SEEN_KEY = 'fs-whatsnew-1.3.1';
+const SEEN_KEY = 'fs-whatsnew-1.3.2';
 
 export function shouldShowWhatsNew() {
   try {
@@ -48,7 +48,7 @@ export function WhatsNew() {
       <div className="tour-dim" onClick={close} />
       <div className="tour-card whatsnew">
         <div className="wn-tag">New</div>
-        <div className="tour-title">F.S. Editor 1.3.1: a fresh, easier editor</div>
+        <div className="tour-title">F.S. Editor 1.3.2: new layout, more windows</div>
         <div className="wn-feature">
           <span className="wn-ico">
             <Icon name="panelL" size={18} />
@@ -56,7 +56,19 @@ export function WhatsNew() {
           <div>
             <b>New layout</b>
             <p>
-              The library now lives on a rail at the left: <b>Media</b>, <b>Text</b>, <b>Transitions</b>, <b>Looks</b> and <b>Effects</b>, each with its own search. Clip settings are sorted into tabs (<b>Edit</b>, <b>Animate</b>, <b>Color</b>, <b>Effects</b>, <b>Audio</b>). Hide either side with the buttons up top, or press <kbd>F</kbd> for focus mode.
+              The library and the clip settings now share the left side, and the viewer gets all the space on the right. Drag the line between the two panels to resize them, hide either one with the buttons up top, or press <kbd>F</kbd> to hide both.
+            </p>
+          </div>
+        </div>
+        <div className="wn-feature">
+          <span className="wn-ico">
+            <Icon name="popout" size={18} />
+          </span>
+          <div>
+            <b>Videos in their own window</b>
+            <p>
+              Right-click clips and choose <b>Open in new window</b>, or use the arrow on a video's tab. Work on both side by side or on two screens: every
+              change shows up in the other window straight away.
             </p>
           </div>
         </div>

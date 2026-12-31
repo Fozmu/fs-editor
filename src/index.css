@@ -126,24 +126,27 @@ textarea {
 /* ---------- layout ---------- */
 .app {
   display: grid;
-  grid-template-rows: var(--top-h) minmax(200px, 1fr) var(--gap) var(--tl-h, 340px);
-  grid-template-columns: var(--rail-w, 72px) var(--left-w, 300px) var(--gap) 1fr var(--gap) var(--right-w, 320px);
+  /* Library over clip settings on the left, the viewer gets everything to their right. */
+  grid-template-rows: var(--top-h) minmax(0, var(--lib-fr, 42fr)) var(--gap) minmax(0, var(--insp-fr, 58fr)) var(--gap) var(--tl-h, 320px);
+  grid-template-columns: var(--rail-w, 72px) var(--left-w, 380px) var(--gap) minmax(0, 1fr);
   grid-template-areas:
-    'top top top top top top'
-    'rail left lsplit viewer rsplit right'
-    'rail hsplit hsplit hsplit hsplit hsplit'
-    'rail tl tl tl tl tl';
+    'top top top top'
+    'rail left lsplit viewer'
+    'rail ssplit lsplit viewer'
+    'rail right lsplit viewer'
+    'rail hsplit hsplit hsplit'
+    'rail tl tl tl';
   height: 100%;
   background: var(--bg0);
 }
-.app.no-lib {
-  grid-template-columns: var(--rail-w, 72px) 0 0 1fr var(--gap) var(--right-w, 320px);
+.app.no-lib .right {
+  grid-row: 2 / 5;
 }
-.app.no-insp {
-  grid-template-columns: var(--rail-w, 72px) var(--left-w, 300px) var(--gap) 1fr 0 0;
+.app.no-insp .left {
+  grid-row: 2 / 5;
 }
 .app.no-lib.no-insp {
-  grid-template-columns: var(--rail-w, 72px) 0 0 1fr 0 0;
+  grid-template-columns: var(--rail-w, 72px) 0 0 minmax(0, 1fr);
 }
 .topbar {
   grid-area: top;
@@ -201,8 +204,11 @@ textarea {
   min-width: 0;
   min-height: 0;
 }
-.no-insp .viewer {
+.viewer {
   margin-right: var(--gap);
+}
+.split-h.stack-split {
+  grid-area: ssplit;
 }
 .timeline {
   margin: 0 var(--gap) var(--gap) 0;
@@ -210,9 +216,6 @@ textarea {
 .viewer,
 .right {
   margin-top: 0;
-}
-.right {
-  margin-right: var(--gap);
 }
 
 /* ---------- top bar ---------- */
@@ -1288,7 +1291,7 @@ kbd {
   .app,
   .app.no-lib,
   .app.no-insp {
-    grid-template-columns: var(--rail-w, 72px) 0 0 1fr 0 0;
+    grid-template-columns: var(--rail-w, 72px) 0 0 minmax(0, 1fr);
   }
   .left,
   .right,
@@ -2140,16 +2143,6 @@ kbd {
   flex: 1;
 }
 
-@media (max-width: 1250px) {
-  .cmd-bar span,
-  .vtabs-hint,
-  .brand-name {
-    display: none;
-  }
-  .cmd-bar {
-    width: auto;
-  }
-}
 .lbtn {
   display: inline-flex;
   align-items: center;
@@ -2182,4 +2175,75 @@ kbd {
 .proj-name:focus-visible,
 .vtab input:focus-visible {
   outline: none;
+}
+
+/* stacked left column: keep both heads to one line */
+.panel-head {
+  padding: 8px 8px 8px 14px;
+}
+.panel-title small {
+  display: none;
+}
+
+/* the top bar always keeps Export on screen: extras fold away step by step */
+.topbar > *,
+.status,
+.brand-name {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+.topbar {
+  min-width: 0;
+}
+.topbar .cmd-bar {
+  flex: 0 1 420px;
+  min-width: 0;
+  overflow: hidden;
+}
+.topbar .spacer {
+  flex: 1 1 0;
+}
+@media (max-width: 1450px) {
+  .brand-name,
+  .vtabs-hint {
+    display: none;
+  }
+  .proj-name {
+    width: 130px;
+  }
+}
+@media (max-width: 1250px) {
+  .cmd-bar span,
+  .cmd-bar kbd {
+    display: none;
+  }
+  .topbar .cmd-bar {
+    flex: 0 0 auto;
+    width: auto;
+    padding: 0 10px;
+  }
+  .topbar .tb-group .btn {
+    font-size: 0;
+    gap: 0;
+    padding: 0 9px;
+  }
+}
+@media (max-width: 1250px) {
+  .lbtn span,
+  .transport .tc.dim {
+    display: none;
+  }
+  .transport {
+    gap: 2px;
+  }
+}
+@media (max-width: 1000px) {
+  .app-ver,
+  .status,
+  .topbar .tb-sep {
+    display: none;
+  }
+}
+.play-btn {
+  flex-shrink: 0;
 }

@@ -61,7 +61,7 @@ export function Inspector() {
           <small>{clip ? 'Changes apply to the selected clip' : sel.length > 1 ? 'Several clips selected' : 'Pick a clip to edit it'}</small>
         </div>
         <button className="ibtn sm" title="Hide panel" onClick={() => usePrefs.getState().set({ inspOpen: false })}>
-          <Icon name="chevR" size={14} />
+          <Icon name="close" size={12} />
         </button>
       </div>
       <div className="panel-body">{clip ? <ClipInspector clip={clip} /> : sel.length > 1 ? <Multi n={sel.length} /> : <ProjectInfo />}</div>

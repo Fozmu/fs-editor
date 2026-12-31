@@ -33,6 +33,14 @@ function findProjectArg(argv) {
   return argv.slice(1).find((a) => /\.fsproj$/i.test(a) && fs.existsSync(a)) || null;
 }
 
+/** The window a renderer request came from, so file dialogs open on (and block) that window. */
+const ownerOf = (e) => BrowserWindow.fromWebContents(e.sender) || win;
+
+/** Progress is keyed by job id, so every window can get it and pick out its own. */
+function sendAll(channel, ...args) {
+  for (const w of BrowserWindow.getAllWindows()) if (!w.isDestroyed()) w.webContents.send(channel, ...args);
+}
+
 function send(channel, ...args) {
   if (win && !win.isDestroyed()) win.webContents.send(channel, ...args);
 }
@@ -146,13 +154,63 @@ function createWindow() {
       pendingOpen = null;
     }
   });
-  win.on('closed', () => (win = null));
+  win.on('closed', () => {
+    win = null;
+    // Closing the main window closes the app, pop-outs included.
+    for (const w of popouts.values()) if (!w.isDestroyed()) w.close();
+  });
   if (DEV_URL) win.loadURL(DEV_URL);
   else win.loadURL(`${APP_ORIGIN}/index.html`);
 }
 
+/** 1.3.2: a video of the open project in its own window. Windows keep each other in sync over BroadcastChannel. */
+const popouts = new Map();
+function openPopout({ project, video, title } = {}) {
+  const key = `${project}:${video}`;
+  const old = popouts.get(key);
+  if (old && !old.isDestroyed()) {
+    if (old.isMinimized()) old.restore();
+    old.focus();
+    return;
+  }
+  const w = new BrowserWindow({
+    width: 1400,
+    height: 860,
+    minWidth: 960,
+    minHeight: 600,
+    backgroundColor: '#0c0d0f',
+    title: `${title || 'Video'} — F.S. Editor`,
+    icon: path.join(__dirname, '..', 'build', 'icon.png'),
+    show: false,
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.cjs'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+      backgroundThrottling: false,
+    },
+  });
+  w.once('ready-to-show', () => w.show());
+  w.webContents.setWindowOpenHandler(({ url }) => {
+    if (/^https?:/.test(url)) shell.openExternal(url);
+    return { action: 'deny' };
+  });
+  w.webContents.on('will-navigate', (e, url) => {
+    if (!url.startsWith(APP_ORIGIN) && !(DEV_URL && url.startsWith(DEV_URL))) e.preventDefault();
+  });
+  w.on('closed', () => popouts.delete(key));
+  popouts.set(key, w);
+  const q = `?popout=1&project=${encodeURIComponent(project || '')}&video=${encodeURIComponent(video || '')}`;
+  if (DEV_URL) w.loadURL(DEV_URL.replace(/\/?$/, '/') + q);
+  else w.loadURL(`${APP_ORIGIN}/index.html${q}`);
+}
+
 function buildMenu() {
-  const cmd = (id) => () => send('menu', id);
+  // On Windows every window has its own menu bar: run the command in the window it was picked in.
+  const cmd = (id) => (_item, w) => {
+    const target = w && !w.isDestroyed() ? w : win;
+    if (target && !target.isDestroyed()) target.webContents.send('menu', id);
+  };
   const noAccel = { registerAccelerator: false };
   const isMac = process.platform === 'darwin';
   const template = [
@@ -293,7 +351,7 @@ async function makeProxy(file, jobId) {
     : ['-y', '-i', file, '-map', '0:a:0', '-c:a', 'aac', '-b:a', '256k', tmp];
   const { code, stderr } = await runFfmpeg(args, (s) => {
     const m = /time=(\d+):(\d+):(\d+(?:\.\d+)?)/.exec(s);
-    if (m && info.duration) send('ffmpeg:progress', { jobId, frac: Math.min(1, (+m[1] * 3600 + +m[2] * 60 + +m[3]) / info.duration) });
+    if (m && info.duration) sendAll('ffmpeg:progress', { jobId, frac: Math.min(1, (+m[1] * 3600 + +m[2] * 60 + +m[3]) / info.duration) });
   });
   if (code !== 0) {
     await fsp.rm(tmp, { force: true });
@@ -347,26 +405,27 @@ function registerIpc() {
     { name: 'All files', extensions: ['*'] },
   ];
 
+  ipcMain.handle('window:popout', (_e, o) => openPopout(o));
   ipcMain.handle('app:info', () => ({ version: app.getVersion(), platform: process.platform, packaged: app.isPackaged }));
 
-  ipcMain.handle('dialog:openMedia', async (_e, multi = true) => {
-    const r = await dialog.showOpenDialog(win, { title: 'Import Media', properties: ['openFile', ...(multi ? ['multiSelections'] : [])], filters: mediaFilters });
+  ipcMain.handle('dialog:openMedia', async (e, multi = true) => {
+    const r = await dialog.showOpenDialog(ownerOf(e), { title: 'Import Media', properties: ['openFile', ...(multi ? ['multiSelections'] : [])], filters: mediaFilters });
     if (r.canceled) return [];
     return Promise.all(r.filePaths.map(async (p) => ({ path: p, name: path.basename(p), size: (await fsp.stat(p)).size })));
   });
 
-  ipcMain.handle('dialog:openProject', async () => {
-    const r = await dialog.showOpenDialog(win, { title: 'Open Project', properties: ['openFile'], filters: [{ name: 'F.S. Editor Project', extensions: ['fsproj'] }] });
+  ipcMain.handle('dialog:openProject', async (e) => {
+    const r = await dialog.showOpenDialog(ownerOf(e), { title: 'Open Project', properties: ['openFile'], filters: [{ name: 'F.S. Editor Project', extensions: ['fsproj'] }] });
     if (r.canceled || !r.filePaths[0]) return null;
     return { path: r.filePaths[0], text: await fsp.readFile(r.filePaths[0], 'utf8') };
   });
 
   ipcMain.handle('project:read', async (_e, p) => ({ path: p, text: await fsp.readFile(p, 'utf8') }));
 
-  ipcMain.handle('project:save', async (_e, { path: p, text, name, saveAs }) => {
+  ipcMain.handle('project:save', async (e, { path: p, text, name, saveAs }) => {
     let target = saveAs ? null : p;
     if (!target) {
-      const r = await dialog.showSaveDialog(win, {
+      const r = await dialog.showSaveDialog(ownerOf(e), {
         title: 'Save Project',
         defaultPath: p || path.join(app.getPath('documents'), `${name || 'Untitled Project'}.fsproj`),
         filters: [{ name: 'F.S. Editor Project', extensions: ['fsproj'] }],
@@ -381,8 +440,8 @@ function registerIpc() {
     return target;
   });
 
-  ipcMain.handle('dialog:saveExport', async (_e, { name, ext, label }) => {
-    const r = await dialog.showSaveDialog(win, {
+  ipcMain.handle('dialog:saveExport', async (e, { name, ext, label }) => {
+    const r = await dialog.showSaveDialog(ownerOf(e), {
       title: 'Export Media',
       defaultPath: path.join(app.getPath('videos'), `${name}.${ext}`),
       filters: [{ name: label || ext.toUpperCase(), extensions: [ext] }],

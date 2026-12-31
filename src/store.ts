@@ -210,6 +210,7 @@ export const useStore = create<State>((set, get) => ({
     get().edit((p) => {
       p.media = p.media.filter((m) => m.id !== id);
       p.clips = p.clips.filter((c) => c.mediaId !== id);
+      for (const s of p.sequences ?? []) s.clips = s.clips.filter((c) => c.mediaId !== id);
     });
     set({ selectedMedia: null, selection: [] });
   },

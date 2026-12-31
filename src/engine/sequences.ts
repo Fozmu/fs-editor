@@ -1,3 +1,4 @@
+import { produce } from 'immer';
 import type { Project, Sequence } from '../types';
 import { useStore } from '../store';
 import { clone, uid } from './project';
@@ -67,6 +68,12 @@ function swapIn(p: Project, s: Sequence, insertAt?: number) {
   mount(p, s);
 }
 
+/** The same project with video `id` open. */
+export function withVideoOpen(p: Project, id: string): Project {
+  const s = p.sequences?.find((x) => x.id === id);
+  return s ? produce(p, (d) => swapIn(d, clone(s))) : p;
+}
+
 function afterSwitch() {
   useStore.setState({ selection: [], playhead: 0, playing: false });
 }
@@ -114,7 +121,7 @@ export function newVideoFromSelection() {
   const picked = p.clips.filter((c) => st.selection.includes(c.id));
   if (!picked.length) {
     st.toast('Select one or more clips on the timeline first', 'error');
-    return;
+    return false;
   }
   const t0 = Math.min(...picked.map((c) => c.start));
   const clips = clone(picked).map((c) => ({ ...c, id: uid(), start: c.start - t0 }));
@@ -133,6 +140,7 @@ export function newVideoFromSelection() {
   afterSwitch();
   useStore.setState({ selection: clips.map((c) => c.id) });
   st.toast(`"${s.name}" opened as its own video. The original is unchanged.`);
+  return true;
 }
 
 export function duplicateVideo(id: string) {

@@ -63,6 +63,9 @@ const P: Record<string, string> = {
   sliders: 'M4 6h9v2H4zm13 0h3v2h-3zm-3-2h2v6h-2zM4 16h3v2H4zm7 0h9v2h-9zm-3-2h2v6H8zM4 11h13v2H4zm16 0v2h-1v-2z',
   move: 'M12 2l4 4h-3v5h5V8l4 4-4 4v-3h-5v5h3l-4 4-4-4h3v-5H6v3l-4-4 4-4v3h5V6H8z',
   speaker: 'M3 9h4l5-4v14l-5-4H3zm13.5 3A4.5 4.5 0 0 0 14 8v8a4.5 4.5 0 0 0 2.5-4z',
+  popout: 'M13 3h8v8h-2V6.4l-8.3 8.3-1.4-1.4L17.6 5H13zM4 5h6v2H5v12h12v-5h2v7H3V5z',
+  stackTop: 'M3 4h18v16H3zM11 6v12h8V6zM5 13v5h4v-5z',
+  stackBottom: 'M3 4h18v16H3zM11 6v12h8V6zM5 6v5h4V6z',
   dot: 'M12 8a4 4 0 1 1 0 8 4 4 0 0 1 0-8z',
 };
 

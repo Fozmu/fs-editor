@@ -14,6 +14,8 @@ import { shouldShowTour, Tour } from './ui/Tour';
 import { shouldShowWhatsNew, WhatsNew } from './ui/WhatsNew';
 import { installShortcuts } from './ui/shortcuts';
 import { importViaPicker } from './ui/actions';
+import { installSync, popout } from './engine/sync';
+import { activeSeqName, withVideoOpen } from './engine/sequences';
 import { DesktopUI } from './ui/DesktopUI';
 import { saveProjectFile } from './ui/projectActions';
 import { desktop } from './desktop';
@@ -27,8 +29,9 @@ function usePersistence() {
     (async () => {
       requestPersistence();
       try {
-        const last = await getMeta<string>('lastProject');
-        const p = last ? await loadProject(last) : undefined;
+        const last = popout ? popout.project : await getMeta<string>('lastProject');
+        const stored = last ? await loadProject(last) : undefined;
+        const p = stored && popout ? withVideoOpen(stored, popout.video) : stored;
         if (p && alive) {
           useStore.getState().loadProject(p);
           await restoreMedia(p.media);
@@ -42,6 +45,8 @@ function usePersistence() {
       alive = false;
     };
   }, []);
+
+  useEffect(() => (ready ? installSync() : undefined), [ready]);
 
   useEffect(() => {
     if (!ready) return;
@@ -74,27 +79,28 @@ function usePersistence() {
 function useSplitters() {
   const [sizes, setSizes] = useState(() => {
     try {
-      return { left: 300, right: 330, tl: 340, ...JSON.parse(localStorage.getItem('fs-layout') || '{}') };
+      return { left: 380, lib: 42, tl: 320, ...JSON.parse(localStorage.getItem('fs-layout-2') || '{}') };
     } catch {
-      return { left: 300, right: 330, tl: 340 };
+      return { left: 380, lib: 42, tl: 320 };
     }
   });
   useEffect(() => {
     try {
-      localStorage.setItem('fs-layout', JSON.stringify(sizes));
+      localStorage.setItem('fs-layout-2', JSON.stringify(sizes));
     } catch {
       /* ignore */
     }
   }, [sizes]);
-  const drag = (which: 'left' | 'right' | 'tl') => (e: React.PointerEvent) => {
+  /** `lib` is the library's share (%) of the left column; the others are pixels. */
+  const drag = (which: 'left' | 'lib' | 'tl') => (e: React.PointerEvent) => {
     e.preventDefault();
     const x0 = e.clientX;
     const y0 = e.clientY;
     const s0 = sizes[which];
+    const colH = window.innerHeight - sizes.tl - 60;
     const move = (ev: PointerEvent) => {
-      const v =
-        which === 'left' ? s0 + ev.clientX - x0 : which === 'right' ? s0 - (ev.clientX - x0) : s0 - (ev.clientY - y0);
-      const lim = which === 'tl' ? [150, window.innerHeight - 220] : [200, window.innerWidth * 0.4];
+      const v = which === 'left' ? s0 + ev.clientX - x0 : which === 'tl' ? s0 - (ev.clientY - y0) : s0 + ((ev.clientY - y0) / colH) * 100;
+      const lim = which === 'tl' ? [150, window.innerHeight - 320] : which === 'left' ? [300, window.innerWidth * 0.45] : [20, 80];
       setSizes((s: typeof sizes) => ({ ...s, [which]: Math.max(lim[0], Math.min(lim[1], v)) }));
     };
     const up = () => {
@@ -115,6 +121,7 @@ export default function App() {
   const h = useStore((s) => s.project.height);
   const fps = useStore((s) => s.project.fps);
   const filePath = useStore((s) => s.project.filePath);
+  const video = useStore((s) => activeSeqName(s.project));
   const [dragging, setDragging] = useState(false);
 
   useEffect(() => installShortcuts(), []);
@@ -126,7 +133,7 @@ export default function App() {
   const canRedo = useStore((s) => s.future.length > 0);
 
   useEffect(() => {
-    if (!ready) return;
+    if (!ready || popout) return;
     // First run gets the tour; the announcement waits for the next launch.
     if (shouldShowTour()) useStore.setState({ dialog: 'tour' });
     else if (shouldShowWhatsNew()) useStore.setState({ dialog: 'whatsnew' });
@@ -156,8 +163,8 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    document.title = `${name}${filePath ? ` (${filePath.split(/[\\/]/).pop()})` : ''} — F.S. Editor`;
-  }, [name, filePath]);
+    document.title = `${popout ? video + ' · ' : ''}${name}${filePath ? ` (${filePath.split(/[\\/]/).pop()})` : ''} — F.S. Editor`;
+  }, [name, filePath, video]);
 
   if (!ready) return <div style={{ display: 'grid', placeItems: 'center', height: '100%', color: 'var(--tx2)' }}>Loading F.S. Editor…</div>;
 
@@ -165,8 +172,9 @@ export default function App() {
     <div
       className={'app' + (dragging ? ' dragging' : '') + (libOpen ? '' : ' no-lib') + (inspOpen ? '' : ' no-insp')}
       style={{
-        ['--left-w' as string]: (libOpen ? sizes.left : 0) + 'px',
-        ['--right-w' as string]: (inspOpen ? sizes.right : 0) + 'px',
+        ['--left-w' as string]: sizes.left + 'px',
+        ['--lib-fr' as string]: sizes.lib + 'fr',
+        ['--insp-fr' as string]: 100 - sizes.lib + 'fr',
         ['--rail-w' as string]: (labels ? 72 : 52) + 'px',
         ['--tl-h' as string]: sizes.tl + 'px',
       }}
@@ -212,10 +220,10 @@ export default function App() {
         <span className="spacer" />
         <div className="tb-group">
           <button className={'ibtn' + (libOpen ? ' on' : '')} onClick={() => usePrefs.getState().set({ libOpen: !libOpen })} title={`Library panel (${MOD}+B)`}>
-            <Icon name="panelL" />
+            <Icon name="stackTop" />
           </button>
           <button className={'ibtn' + (inspOpen ? ' on' : '')} onClick={() => usePrefs.getState().set({ inspOpen: !inspOpen })} title={`Clip settings panel (${MOD}+J)`}>
-            <Icon name="panelR" />
+            <Icon name="stackBottom" />
           </button>
           <span className="tb-sep" />
           <button className="ibtn" onClick={() => useStore.setState({ dialog: 'prefs' })} title="Appearance & preferences">
@@ -246,9 +254,9 @@ export default function App() {
       </header>
       <Rail />
       {libOpen && <LeftPanel />}
-      {libOpen && <div className="split-v" style={{ gridArea: 'lsplit' }} onPointerDown={drag('left')} />}
+      {libOpen && inspOpen && <div className="split-h stack-split" onPointerDown={drag('lib')} title="Drag to resize" />}
+      {(libOpen || inspOpen) && <div className="split-v" style={{ gridArea: 'lsplit' }} onPointerDown={drag('left')} />}
       <Viewer />
-      {inspOpen && <div className="split-v" style={{ gridArea: 'rsplit' }} onPointerDown={drag('right')} />}
       {inspOpen && <Inspector />}
       <div className="split-h" onPointerDown={drag('tl')} />
       <Timeline />
