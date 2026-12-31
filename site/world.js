@@ -311,7 +311,7 @@ function frame(now) {
 
   /* render, unless a flat section covers the whole screen */
   if (covered && live) return;
-  renderer.shadowMap.needsUpdate = frameNo++ % 2 === 0;
+  renderer.shadowMap.needsUpdate = frameNo++ % (cutting ? 6 : 3) === 0;
   if (frameNo % 2 && SC.some((c) => c.g.visible)) {          // one virtual camera per frame is enough
     const c = SC[(frameNo >> 1) % 3], v = SC.map((q) => q.g.visible), fog = scene.fog; SC.forEach((q) => { q.g.visible = false; }); scene.fog = null;
     renderer.setRenderTarget(c.rt); renderer.clear(); renderer.render(scene, c.cam); SC.forEach((q, n) => { q.g.visible = v[n]; }); scene.fog = fog;
@@ -322,8 +322,8 @@ function frame(now) {
     // Draw the shot three times, each time clipped to one piece. Moving the camera instead of the land keeps clip planes and shadows valid. Always two planes, so the shaders stay the same; all trees join the pass that refreshes the shadows.
     const fresh = renderer.shadowMap.needsUpdate; renderer.shadowMap.needsUpdate = false; world.visible = false; renderer.render(scene, camera); world.visible = true; renderer.shadowMap.needsUpdate = fresh;
     const others = [sky, stars, floor, sel, expG, conf, appG, ...blades, ...SC.map((c) => c.g)], v = others.map((o) => o.visible); others.forEach((o) => { o.visible = false; });
-    [[planes.l, planes.l], [planes.m1, planes.m2], [planes.r, planes.r]].forEach((pl2, n) => { renderer.clippingPlanes = pl2; slices.forEach((g, q) => { g.visible = q === n || (fresh && n === 0); }); camera.position.sub(off[n]); renderer.render(scene, camera); camera.position.add(off[n]); });
-    renderer.clippingPlanes = []; slices.forEach((g) => { g.visible = true; }); others.forEach((o, n) => { o.visible = v[n]; });
+    [[planes.l, planes.l], [planes.m1, planes.m2], [planes.r, planes.r]].forEach((pl2, n) => { renderer.clippingPlanes = pl2; slices.forEach((g, q) => { g.visible = q === n || (fresh && n === 0); }); land.part(n); camera.position.sub(off[n]); renderer.render(scene, camera); camera.position.add(off[n]); });
+    land.part(-1); renderer.clippingPlanes = []; slices.forEach((g) => { g.visible = true; }); others.forEach((o, n) => { o.visible = v[n]; });
   }
   camera.updateMatrixWorld(); post.render(camera);
 }

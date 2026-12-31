@@ -94,6 +94,7 @@ export function buildLand({ mobile, scene, renderer }) {
   const gLand = new THREE.Group(), gTown = new THREE.Group(), gSky = new THREE.Group();
   const add = (parent, geo, m, x = 0, y = 0, z = 0, shadow = true) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = shadow; parent.add(o); return o; };
   const box = (w, h, d) => new THREE.BoxGeometry(w, h, d);
+  let part;
   {
     const g = new THREE.PlaneGeometry(W, D, NX, NZ).rotateX(-Math.PI / 2), p = g.attributes.position, ao = new Float32Array(p.count), dirs = Array.from({ length: 10 }, (_, k) => [Math.cos(k * .628), Math.sin(k * .628)]);
     for (let j = 0; j <= NZ; j++) for (let i = 0; i <= NX; i++) {
@@ -125,7 +126,11 @@ export function buildLand({ mobile, scene, renderer }) {
     const base = m.onBeforeCompile; m.onBeforeCompile = (s) => { base(s); s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
       { vec2 e = vec2(.012, 0.); vec2 q = vP.xz * .9; float h0 = N(q).g + N(vP.xz * .27).b * 1.6; vec2 d = vec2(N(q + e.xy).g + N((vP.xz + e.xy) * .27).b * 1.6, N(q + e.yx).g + N((vP.xz + e.yx) * .27).b * 1.6) - h0;
         float k = mix(.7, 2.2, smoothstep(.1, .35, 1. - vG.y)) * smoothstep(.0, .15, vP.y); normal = normalize(normal + normalize(normalMatrix_ * vec3(-d.x, 0., -d.y) + 1e-6) * min(length(d) * 9., .75) * k); }`).replace('void main() {', '#define normalMatrix_ mat3(viewMatrix)\nvoid main() {'); };
-    add(gLand, g, m);
+    // Triangles go column by column, so a cut piece can draw only its own columns.
+    const ix = new Uint32Array(NX * NZ * 6); let q = 0; for (let i = 0; i < NX; i++) for (let j = NZ - 1; j >= 0; j--) { const a = idx(i, j), b = idx(i, j + 1), c = idx(i + 1, j + 1), d = idx(i + 1, j); ix.set([a, b, d, b, c, d], q); q += 6; }
+    g.setIndex(new THREE.BufferAttribute(ix, 1)); const mesh = add(gLand, g, m), col = (x) => Math.round((x / W + .5) * NX) * NZ * 6, ends = [0, col(CUT[0]), col(CUT[1]), q], pad = NZ * 6; let now = -1;
+    const range = (n) => (n < 0 ? g.setDrawRange(0, Infinity) : g.setDrawRange(Math.max(0, ends[n] - pad), ends[n + 1] - ends[n] + pad * 2));
+    part = (n) => { now = n; range(n); }; mesh.onBeforeShadow = () => range(-1); mesh.onAfterShadow = () => range(now);
   }
   const hTex = new THREE.DataTexture(new Uint16Array(H.length), NX + 1, NZ + 1, THREE.RedFormat, THREE.HalfFloatType); H.forEach((v, i) => { hTex.image.data[i] = THREE.DataUtils.toHalfFloat(v); }); hTex.magFilter = hTex.minFilter = THREE.LinearFilter; hTex.needsUpdate = true; U.hT.value = hTex;
 
@@ -409,5 +414,5 @@ export function buildLand({ mobile, scene, renderer }) {
     v.forEach((o) => { o.visible = false; }); cc.position.set(LAKE.x, .25, LAKE.z); renderer.autoClear = true; cc.update(renderer, scene); renderer.autoClear = ac; v.forEach((o, i) => { o.visible = w[i]; }); U.cube.value = rt.texture;
   }
 
-  return { U, all, gLand, gTown, gSky, caps, slices, height, water, balloon, flame, beam, beamM, sails, boats, wagons, birds, winM, headM, bakeProbe, nT, pbr, glow, add, box };
+  return { part, U, all, gLand, gTown, gSky, caps, slices, height, water, balloon, flame, beam, beamM, sails, boats, wagons, birds, winM, headM, bakeProbe, nT, pbr, glow, add, box };
 }
