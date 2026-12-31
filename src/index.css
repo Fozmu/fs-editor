@@ -1350,42 +1350,76 @@ kbd {
 .tour-card.whatsnew {
   left: 50%;
   top: 50%;
-  width: 420px;
+  display: flex;
+  flex-direction: column;
+  width: 620px;
   max-width: calc(100vw - 32px);
+  max-height: calc(100vh - 32px);
   transform: translate(-50%, -50%);
   animation: none;
 }
-.wn-tag {
-  display: inline-block;
-  padding: 2px 8px;
-  margin-bottom: 8px;
+.wn-versions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 4px 0 12px;
+}
+.wn-versions button {
+  padding: 3px 10px;
+  border: 1px solid var(--line2);
   border-radius: 10px;
-  background: var(--accent);
-  color: #fff;
-  font-size: 10px;
-  font-weight: 800;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-.wn-feature {
-  display: grid;
-  grid-template-columns: 34px 1fr;
-  gap: 10px;
-  margin-top: 12px;
-}
-.wn-feature p {
-  margin: 3px 0 0;
+  background: none;
   color: var(--tx1);
-  line-height: 1.5;
+  font-size: 11px;
+  cursor: pointer;
 }
-.wn-ico {
-  width: 34px;
-  height: 34px;
-  display: grid;
-  place-items: center;
+.wn-versions button.on {
+  background: var(--bg4);
+  color: var(--tx0);
+  font-weight: 700;
+}
+.wn-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  border: 1px solid var(--line2);
   border-radius: 8px;
+}
+.wn-table {
+  width: 100%;
+  border-collapse: collapse;
+  line-height: 1.45;
+}
+.wn-table th,
+.wn-table td {
+  width: 33%;
+  padding: 9px 12px;
+  text-align: left;
+  vertical-align: top;
+  color: var(--tx1);
+  font-weight: 400;
+}
+.wn-table thead th {
+  position: sticky;
+  top: 0;
   background: var(--bg3);
+  color: var(--tx0);
+  font-weight: 700;
+}
+.wn-table tbody tr + tr > * {
+  border-top: 1px solid var(--line2);
+}
+.wn-table tbody th,
+.wn-table td:last-child {
+  color: var(--tx0);
+}
+.wn-no {
+  color: #ff6b6b;
+  font-weight: 800;
+}
+.wn-yes {
   color: var(--accent2);
+  font-weight: 800;
 }
 .tour-logo {
   display: grid;
