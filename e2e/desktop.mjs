@@ -19,7 +19,9 @@ const shots = path.join(import.meta.dirname, 'shots');
 mkdirSync(shots, { recursive: true });
 const tmp = mkdtempSync(path.join(tmpdir(), 'fs-e2e-'));
 const sample = path.join(tmp, 'sample clip.mp4');
-execFileSync(require('ffmpeg-static'), ['-y', '-loglevel', 'error', '-f', 'lavfi', '-i', 'testsrc2=size=1280x720:rate=30', '-f', 'lavfi', '-i', 'sine=frequency=440', '-t', '6', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-c:a', 'aac', sample]);
+execFileSync(require('ffmpeg-static'), ['-y', '-loglevel', 'error', '-f', 'lavfi', '-i', 'testsrc2=size=1280x720:rate=30', '-f', 'lavfi', '-i', "aevalsrc='0.8*sin(440*2*PI*t)*abs(sin(3*t))':s=48000", '-t', '6', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-c:a', 'aac', sample]);
+const song = path.join(tmp, 'song.wav');
+execFileSync(require('ffmpeg-static'), ['-y', '-loglevel', 'error', '-f', 'lavfi', '-i', "aevalsrc='0.8*sin(300*2*PI*t)*abs(sin(5*t))':s=44100", '-t', '6', song]);
 
 const packaged = process.argv[2];
 const app = await pw._electron.launch({
@@ -39,6 +41,35 @@ const eventually = async (fn, want, what) => {
   }
   assert.equal(got, want, what);
 };
+/** Whether the clip's strip shows a waveform: columns of clearly different height in the waveform colour. */
+const wave = (w, sel) =>
+  w.locator(sel).first().evaluate((el) => {
+    const c = el.querySelector('canvas.strip');
+    if (!c?.width || !c.height) return false;
+    const { data } = c.getContext('2d').getImageData(0, 0, c.width, c.height);
+    const top = el.closest('.audio') ? 0 : Math.floor(c.height * 0.66);
+    const heights = [];
+    for (let x = 0; x < c.width; x += 2) {
+      let n = 0;
+      for (let y = top; y < c.height; y++) {
+        const [r, g, b, a] = data.subarray((y * c.width + x) * 4);
+        if (a > 150 && g > r + 20 && g > b + 8 && g > 190 && r > 110 && b > 150) n++;
+      }
+      heights.push(n);
+    }
+    return Math.max(...heights) - Math.min(...heights) > 5;
+  });
+const savedPeaks = (w) =>
+  w.evaluate(
+    () =>
+      new Promise((res) => {
+        const o = indexedDB.open('fs-editor');
+        o.onsuccess = () => {
+          const q = o.result.transaction('meta').objectStore('meta').getAllKeys();
+          q.onsuccess = () => (o.result.close(), res(q.result.filter((k) => String(k).startsWith('peaks:')).length));
+        };
+      }),
+  );
 const clips = (w) => w.locator('.clip').count();
 
 try {
@@ -74,6 +105,9 @@ try {
   await main.waitForTimeout(800);
   await main.screenshot({ path: path.join(shots, 'main.png') });
 
+  await eventually(() => wave(main, '.clip'), true, 'waveform in the main window');
+  await eventually(() => savedPeaks(main), 1, 'sound analysis is saved');
+
   await main.click('.clip', { button: 'right' });
   const [pop] = await Promise.all([app.waitForEvent('window'), main.click('text=Open in new window')]);
   await pop.waitForSelector('.clip', { timeout: 20000 });
@@ -81,6 +115,7 @@ try {
   ok('clip opened in a separate window');
   assert.equal(await pop.locator('.clip.offline').count(), 0);
   ok('media loads in the pop-out');
+  await eventually(() => wave(pop, '.clip'), true, 'waveform in the pop-out');
   await main.click('.vtab >> nth=0');
 
   await pop.click('.clip');
@@ -115,6 +150,47 @@ try {
   await app.evaluate(() => void (globalThis.owners.length = 0));
   await pop.keyboard.press('Control+s');
   await eventually(() => app.evaluate(() => globalThis.owners[0]), await idOf(pop), 'file dialogs belong to the window that asked');
+
+  await app.evaluate(({ dialog }, file) => void (dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [file] })), song);
+  await pop.click('.bin-tools .btn.primary');
+  await pop.locator('.bin-item').nth(1).dblclick();
+  await eventually(() => clips(pop), 3, 'audio file added in the pop-out');
+  await eventually(() => wave(pop, '.clip[title^="song.wav"]'), true, 'audio waveform in the pop-out');
+  await pop.screenshot({ path: path.join(shots, 'popout-audio.png') });
+
+  // Leave a gap across picture and sound, then close it with E.
+  const spans = () => pop.locator('.clip').evaluateAll((els) => els.map((el) => [parseFloat(el.style.left), parseFloat(el.style.width)].map(Math.round).join('+')).sort().join(' '));
+  const biggestGap = () =>
+    pop.locator('.clip').evaluateAll((els) => {
+      let end = 0;
+      let gap = 0;
+      for (const [l, w] of els.map((el) => [parseFloat(el.style.left), parseFloat(el.style.width)]).sort((a, b) => a[0] - b[0])) {
+        gap = Math.max(gap, l - end);
+        end = Math.max(end, l + w);
+      }
+      return Math.round(gap);
+    });
+  await pop.keyboard.press('Escape');
+  await pop.keyboard.press('Home');
+  for (let i = 0; i < 2; i++) await pop.keyboard.press('Shift+ArrowRight');
+  await pop.keyboard.press('s');
+  for (let i = 0; i < 2; i++) await pop.keyboard.press('Shift+ArrowRight');
+  await pop.keyboard.press('s');
+  const all = await clips(pop);
+  // Remove what lies between the two cuts, on every track.
+  const cuts = await pop.locator('.clip').evaluateAll((els) => [...new Set(els.map((el) => parseFloat(el.style.left)))].sort((a, b) => a - b));
+  const middle = await pop.locator('.clip').evaluateAll((els, x) => els.filter((el) => Math.abs(parseFloat(el.style.left) - x) < 1).map((el) => el.dataset.clip), cuts[1]);
+  for (const [i, id] of middle.entries()) await pop.click(`[data-clip="${id}"]`, i ? { modifiers: ['Shift'] } : {});
+  await pop.keyboard.press('Delete');
+  await eventually(() => clips(pop), all - middle.length, 'cut out the middle');
+  assert.ok((await biggestGap()) > 5);
+  const open = await spans();
+  await pop.screenshot({ path: path.join(shots, 'gap-open.png') });
+  await pop.keyboard.press('e');
+  await eventually(biggestGap, 0, 'E closes the gap on all tracks');
+  await pop.screenshot({ path: path.join(shots, 'gap-closed.png') });
+  await pop.keyboard.press('Control+z');
+  await eventually(spans, open, 'one undo brings the gap back');
 
   // Popping out the same video again focuses the open window instead of adding one.
   await main.click('.vtab >> nth=1');

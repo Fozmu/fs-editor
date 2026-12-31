@@ -10,7 +10,7 @@ export interface DesktopBridge {
   readProject(path: string): Promise<{ path: string; text: string }>;
   saveProject(o: { path?: string; text: string; name: string; saveAs?: boolean }): Promise<string | null>;
   saveExportDialog(o: { name: string; ext: string; label?: string }): Promise<string | null>;
-  stat(path: string): Promise<{ exists: boolean; size: number }>;
+  stat(path: string): Promise<{ exists: boolean; size: number; mtime?: number }>;
   fileOpen(path: string): Promise<number>;
   fileWrite(id: number, position: number, data: Uint8Array): Promise<void>;
   fileClose(id: number): Promise<void>;

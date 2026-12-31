@@ -640,7 +640,8 @@ export function Timeline() {
     const lane = laneAt(e.clientY);
     useMenu.getState().open(e.clientX, e.clientY, [
       { label: 'Paste here', disabled: !st.clipboard.length, action: () => (st.setPlayhead(t), st.paste()) },
-      { label: 'Close gap', icon: 'ripple', disabled: !lane, action: () => lane && st.closeGap(lane.id, t) },
+      { label: 'Close gap on all tracks', icon: 'ripple', keys: 'E', action: () => (st.setPlayhead(t), st.closeGapAtPlayhead()) },
+      { label: 'Close gap on this track', icon: 'ripple', disabled: !lane, action: () => lane && st.closeGap(lane.id, t) },
       { label: 'Add marker here', icon: 'marker', action: () => (st.setPlayhead(t), st.addMarker()) },
       { sep: true },
       { label: 'Add video track', icon: 'plus', action: () => st.addTrack('video') },
@@ -847,7 +848,7 @@ function TimelineToolbar({ viewW }: { viewW: number }) {
         <Icon name="trash" />
         {labels && <span>Delete</span>}
       </button>
-      <button className={cls()} title="Ripple delete (Shift+Del)" disabled={!hasSel} onClick={() => st().deleteSelected(true)}>
+      <button className={cls()} title="Close the empty space at the playhead, or the next one (E)" onClick={() => st().closeGapAtPlayhead()}>
         <Icon name="ripple" />
         {labels && <span>Close gap</span>}
       </button>
@@ -1138,6 +1139,7 @@ const ClipView = memo(function ClipView({
     return [...s];
   }, [clip.keys, clip.dur]);
 
+  const analysing = clip.kind === 'audio' || (clip.kind === 'video' && !clip.muted) ? getEntry(clip.mediaId)?.analysing : undefined;
   const bg = KIND_COLOR[clip.kind];
   const label = clip.kind === 'text' ? clip.text?.content.split('\n')[0] || 'Text' : clip.name;
   const hasFx = Object.keys(clip.props).some((k) => !['x', 'y', 'scale', 'volume', 'fadeIn', 'fadeOut'].includes(k)) || Object.keys(clip.keys).length > 0;
@@ -1154,6 +1156,7 @@ const ClipView = memo(function ClipView({
         {clip.speed !== 1 && <span className="clip-badge">{+clip.speed.toFixed(2)}×</span>}
         {clip.muted && <span className="clip-badge">muted</span>}
         {clip.label && <span className="clip-badge">{clip.label}</span>}
+        {analysing !== undefined && <span className="clip-badge">sound {Math.round(analysing * 100)}%</span>}
         {hasFx && <span className="clip-badge">fx</span>}
         <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{label}</span>
       </div>

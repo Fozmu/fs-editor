@@ -4,7 +4,7 @@ import type { MediaItem, MediaKind } from '../types';
 import { desktop, mediaUrl } from '../desktop';
 import { useStore } from '../store';
 import { uid } from './project';
-import { loadMediaBlob, saveMediaBlob } from './storage';
+import { getMeta, loadMediaBlob, saveMediaBlob, setMeta } from './storage';
 
 export interface MediaEntry {
   /** Web: the file contents. Desktop: undefined (read from disk via `url`). */
@@ -15,6 +15,8 @@ export interface MediaEntry {
   thumbStep?: number;
   peaks?: Float32Array;
   peaksPerSec?: number;
+  /** Progress (0..1) while the sound is being analysed. */
+  analysing?: number;
   audio?: Promise<AudioBuffer | null>;
 }
 
@@ -164,21 +166,30 @@ export async function importFile(file: File): Promise<MediaItem> {
 export async function restoreMedia(items: MediaItem[]) {
   for (const m of items) {
     if (registry.has(m.id)) continue;
-    if (m.path) {
-      await restorePath(m);
-      continue;
+    // A synced edit can ask for the same files while a new window is still loading them.
+    let job = restoring.get(m.id);
+    if (!job) {
+      job = restoreItem(m).finally(() => restoring.delete(m.id));
+      restoring.set(m.id, job);
     }
-    const blob = await loadMediaBlob(m.id).catch(() => undefined);
-    if (!blob) {
-      useMediaVersion.getState().setOffline(m.id, true);
-      continue;
-    }
-    const entry: MediaEntry = { blob, url: URL.createObjectURL(blob) };
-    registry.set(m.id, entry);
-    if (m.kind === 'image') entry.image = await loadImage(entry.url).catch(() => undefined);
-    derive(m);
+    await job;
   }
   bump();
+}
+
+const restoring = new Map<string, Promise<void>>();
+
+async function restoreItem(m: MediaItem) {
+  if (m.path) return restorePath(m);
+  const blob = await loadMediaBlob(m.id).catch(() => undefined);
+  if (!blob) {
+    useMediaVersion.getState().setOffline(m.id, true);
+    return;
+  }
+  const entry: MediaEntry = { blob, url: URL.createObjectURL(blob) };
+  registry.set(m.id, entry);
+  if (m.kind === 'image') entry.image = await loadImage(entry.url).catch(() => undefined);
+  derive(m);
 }
 
 /** Re-links an offline media item to a new file. */
@@ -204,27 +215,32 @@ export function forgetMedia(id: string) {
 
 /* ---------- derived data: thumbnails & waveforms ---------- */
 
-const queue: (() => Promise<void>)[] = [];
-let running = false;
-async function pump() {
-  if (running) return;
-  running = true;
-  while (queue.length) {
-    const job = queue.shift()!;
-    try {
-      await job();
-    } catch (e) {
-      console.warn('[media] derive failed', e);
+/** Runs jobs one after another. */
+function jobQueue() {
+  const queue: (() => Promise<void>)[] = [];
+  let running = false;
+  return async (job: () => Promise<void>) => {
+    queue.push(job);
+    if (running) return;
+    running = true;
+    while (queue.length) {
+      try {
+        await queue.shift()!();
+      } catch (e) {
+        console.warn('[media] derive failed', e);
+      }
     }
-  }
-  running = false;
+    running = false;
+  };
 }
+// Separate queues: waveforms must not wait for the thumbnails of every video.
+const pictures = jobQueue();
+const sound = jobQueue();
 
 function derive(m: MediaItem) {
-  if (m.kind === 'video') queue.push(() => makeThumbs(m));
-  if (m.kind === 'image') queue.push(() => makeImageThumb(m));
-  if (m.hasAudio) queue.push(() => makePeaks(m));
-  pump();
+  if (m.kind === 'video') pictures(() => makeThumbs(m));
+  if (m.kind === 'image') pictures(() => makeImageThumb(m));
+  if (m.hasAudio) sound(() => makePeaks(m));
 }
 
 async function makeImageThumb(m: MediaItem) {
@@ -275,7 +291,11 @@ async function makeThumbs(m: MediaItem) {
 export function getAudioBuffer(id: string): Promise<AudioBuffer | null> {
   const e = registry.get(id);
   if (!e) return Promise.resolve(null);
-  if (!e.audio) e.audio = decodeAudio(e);
+  if (!e.audio) {
+    e.audio = decodeAudio(e);
+    // Don't remember a failure: the next caller tries again.
+    e.audio.then((b) => b || (e.audio = undefined));
+  }
   return e.audio;
 }
 
@@ -316,28 +336,103 @@ async function decodeAudio(e: MediaEntry): Promise<AudioBuffer | null> {
   }
 }
 
+/** Waveform resolution: one peak per 5 ms. */
+const PEAKS_PER_SEC = 200;
+
+/** Identifies the file contents, so a replaced or relinked file is analysed again. */
+async function peaksKey(m: MediaItem): Promise<string> {
+  if (!m.path) return `peaks:${m.id}:${m.size}`;
+  const st = await desktop?.stat(m.path);
+  return `peaks:${m.path}:${st?.size ?? m.size}:${st?.mtime ?? 0}`;
+}
+
+/**
+ * Analyses a media item's sound for its waveform. Results are saved, so other
+ * windows and later sessions show the waveform right away; a first analysis
+ * fills in on the timeline while it runs.
+ */
 async function makePeaks(m: MediaItem) {
-  const buf = await getAudioBuffer(m.id);
   const e = registry.get(m.id);
-  if (!buf || !e) return;
-  const pps = 200;
-  const n = Math.ceil(buf.duration * pps);
-  const peaks = new Float32Array(n);
-  const block = buf.sampleRate / pps;
-  const chans = Array.from({ length: buf.numberOfChannels }, (_, i) => buf.getChannelData(i));
-  for (let i = 0; i < n; i++) {
-    let mx = 0;
-    const s0 = Math.floor(i * block);
-    const s1 = Math.min(buf.length, Math.floor((i + 1) * block));
-    for (const d of chans) for (let s = s0; s < s1; s += 4) {
-      const a = Math.abs(d[s]);
-      if (a > mx) mx = a;
-    }
-    peaks[i] = mx;
+  if (!e) return;
+  const key = await peaksKey(m).catch(() => '');
+  const saved = key ? await getMeta<Float32Array>(key).catch(() => undefined) : undefined;
+  if (saved?.length) {
+    e.peaks = saved;
+    e.peaksPerSec = PEAKS_PER_SEC;
+    bump();
+    return;
   }
-  e.peaks = peaks;
-  e.peaksPerSec = pps;
+  e.peaksPerSec = PEAKS_PER_SEC;
+  e.analysing = 0;
   bump();
+  try {
+    if (!(await streamPeaks(e, m.duration))) {
+      const buf = await getAudioBuffer(m.id);
+      if (!buf) return;
+      e.peaks = new Float32Array(Math.ceil(buf.duration * PEAKS_PER_SEC));
+      addPeaks(e.peaks, buf, 0);
+    }
+    if (key) await setMeta(key, e.peaks).catch(() => {});
+  } finally {
+    e.analysing = undefined;
+    bump();
+  }
+}
+
+/** Merges a decoded buffer that starts at `t` seconds into `peaks`. */
+function addPeaks(peaks: Float32Array, buf: AudioBuffer, t: number) {
+  const perSample = PEAKS_PER_SEC / buf.sampleRate;
+  const p0 = t * PEAKS_PER_SEC;
+  for (let ch = 0; ch < buf.numberOfChannels; ch++) {
+    const d = buf.getChannelData(ch);
+    for (let s = 0; s < d.length; s += 4) {
+      const i = Math.floor(p0 + s * perSample);
+      const a = Math.abs(d[s]);
+      if (a > peaks[i]) peaks[i] = a;
+    }
+  }
+}
+
+/** Decodes piece by piece, so hours of sound never sit in memory. False when the track can't be decoded this way. */
+async function streamPeaks(e: MediaEntry, duration: number): Promise<boolean> {
+  const input = new Input({ source: mbSource(e), formats: ALL_FORMATS });
+  try {
+    const track = await input.getPrimaryAudioTrack();
+    if (!track || !(await track.canDecode())) return false;
+    let peaks = new Float32Array(Math.max(1, Math.ceil(duration * PEAKS_PER_SEC)));
+    let t0: number | null = null;
+    let end = 0;
+    let shown = performance.now();
+    for await (const { buffer, timestamp } of new AudioBufferSink(track).buffers()) {
+      t0 ??= Math.min(0, timestamp);
+      const t = timestamp - t0;
+      end = Math.max(end, Math.ceil((t + buffer.duration) * PEAKS_PER_SEC));
+      if (end > peaks.length) {
+        const longer = new Float32Array(end + 60 * PEAKS_PER_SEC);
+        longer.set(peaks);
+        peaks = longer;
+      }
+      addPeaks(peaks, buffer, t);
+      if (performance.now() - shown > 500) {
+        shown = performance.now();
+        e.peaks = peaks;
+        e.analysing = Math.min(0.99, end / peaks.length);
+        bump();
+        // Let the window draw and react before decoding on.
+        await new Promise((r) => setTimeout(r));
+      }
+    }
+    if (!end) return false;
+    // A new array tells the views that the waveform is final.
+    e.peaks = peaks.slice(0, end);
+    return true;
+  } catch (err) {
+    console.warn('[media] sound analysis fell back', err);
+    e.peaks = undefined;
+    return false;
+  } finally {
+    input.dispose();
+  }
 }
 
 /* ---------- desktop: media referenced by path ---------- */

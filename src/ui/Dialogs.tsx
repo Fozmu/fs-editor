@@ -389,6 +389,7 @@ export const SHORTCUTS: [string, string][] = [
   ['B', 'Ripple edit tool'],
   ['Y', 'Slip tool'],
   ['S  or  ' + MOD + '+K', 'Split at playhead'],
+  ['E', 'Close empty space at the playhead, or the next one'],
   ['Del / Backspace', 'Delete'],
   ['Shift + Del', 'Ripple delete'],
   [MOD + '+Z', 'Undo'],
